@@ -1,0 +1,3932 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pastel Match</title>
+    <meta
+      name="description"
+      content="A photorealistic, cozy pastel memory-matching card game set on a sunlit café marble tray with procedural textures, animated caustics, dynamic 3D shadows, and Web Audio sound effects."
+    />
+    <meta property="og:title" content="Pastel Match" />
+    <meta
+      property="og:description"
+      content="A photorealistic, cozy pastel memory-matching card game set on a sunlit café marble tray with procedural textures, animated caustics, dynamic 3D shadows, and Web Audio sound effects."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#F4EBE1" />
+    <style>
+      /* =====================================================================
+         Pastel Match — Photorealistic Cozy Tabletop Edition
+         Zero external dependencies · Procedural PBR textures · Real-time
+         caustics, planar reflections, dynamic shadows, SSS, Fresnel & ACES
+         ===================================================================== */
+      :root {
+        /* Sun vector (upper-left café window sunlight) */
+        --sun-x: 1;
+        --sun-y: 1.15;
+
+        /* 60% Warm Cream / Travertine Tabletop Canvas */
+        --bg-cream: #f4ebe1;
+        --bg-cream-lit: #fbf5ee;
+        --bg-blush-sun: #f8dfe7;
+        --bg-beige-shade: #dfd0bf;
+
+        /* 30% Structural Surfaces & Satin Espresso Ink */
+        --surface-white: #fffbf7;
+        --surface-glass: rgba(255, 250, 244, 0.72);
+        --surface-glass-strong: rgba(255, 251, 246, 0.86);
+        --surface-beige: #eaded1;
+        --border-soft: rgba(146, 114, 92, 0.22);
+        --border-rim: rgba(255, 252, 248, 0.88);
+        --espresso-satin: #3c281f;
+        --espresso-trim: #5c3f31;
+
+        --ink-espresso: #33221a;
+        --ink-mocha: #63483b;
+        --ink-latte: #7f6354;
+
+        /* 10% Pastel Pink Translucent Accents */
+        --pink-pastel: #f1c3cf;
+        --pink-petal: #fceaf0;
+        --pink-rose: #d57992;
+        --pink-deep: #ad4f69;
+        --pink-sss: rgba(244, 168, 189, 0.48);
+        --gold-warm: #d49f52;
+        --gold-bloom: rgba(243, 205, 134, 0.62);
+
+        /* Procedural PBR Texture URLs (populated at boot via JS Canvas) */
+        --tex-table-grain: none;
+        --tex-linen-back: none;
+        --tex-ceramic-front: none;
+        --tex-normal-bevel: none;
+        --tex-roughness-gloss: none;
+        --tex-micro-scratches: none;
+        --tex-marble-tray: none;
+
+        /* Radii & Native Typography */
+        --radius-tray: 26px;
+        --radius-panel: 20px;
+        --radius-card: 16px;
+        --radius-control: 12px;
+        --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua",
+          Georgia, serif;
+        --font-sans: "Avenir Next", "Nunito", ui-rounded, "Segoe UI Rounded",
+          "SF Pro Rounded", system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+
+        /* Motion */
+        --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+        --ease-flip: cubic-bezier(0.32, 1.24, 0.58, 1);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+      }
+
+      body {
+        position: relative;
+        font-family: var(--font-sans);
+        color: var(--ink-espresso);
+        background-color: var(--bg-cream);
+        /* Multi-layered warm travertine café tabletop illumination */
+        background-image:
+          radial-gradient(
+            ellipse 72% 58% at 14% 8%,
+            rgba(255, 248, 238, 0.92) 0%,
+            rgba(249, 224, 233, 0.42) 38%,
+            transparent 70%
+          ),
+          radial-gradient(
+            ellipse 68% 60% at 88% 92%,
+            rgba(186, 154, 128, 0.34) 0%,
+            rgba(220, 200, 181, 0.2) 45%,
+            transparent 74%
+          ),
+          linear-gradient(
+            132deg,
+            #f8f1e9 0%,
+            #f2e6da 46%,
+            #e8d8c8 100%
+          );
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        overflow-x: hidden;
+      }
+
+      /* Tabletop Procedural Stone / Paper Grain + Natural Vignette AO */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background-image: var(--tex-table-grain);
+        background-size: 256px 256px;
+        opacity: 0.62;
+        mix-blend-mode: multiply;
+      }
+
+      /* ACES-graded subtle edge falloff + soft café window light gradient */
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 1;
+        background:
+          radial-gradient(
+            circle at 18% 12%,
+            rgba(255, 246, 232, 0.48) 0%,
+            rgba(252, 222, 232, 0.14) 28%,
+            transparent 58%
+          ),
+          radial-gradient(
+            ellipse 105% 105% at 50% 48%,
+            transparent 56%,
+            rgba(62, 38, 28, 0.15) 100%
+          );
+      }
+
+      /* Drifting volumetric café-window sunbeams (soft atmospheric fog) */
+      .volumetric-layer {
+        position: fixed;
+        inset: -12%;
+        pointer-events: none;
+        z-index: 2;
+        overflow: hidden;
+      }
+
+      .sunbeam {
+        position: absolute;
+        top: -20%;
+        width: 34vw;
+        height: 165vh;
+        transform-origin: top left;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(255, 248, 236, 0.18) 28%,
+          rgba(255, 236, 242, 0.14) 52%,
+          rgba(255, 248, 236, 0.08) 76%,
+          transparent 100%
+        );
+        filter: blur(28px);
+        opacity: 0.72;
+        animation: sunbeamDrift 18s ease-in-out infinite alternate;
+      }
+
+      .sunbeam-1 {
+        left: 2%;
+        transform: rotate(-28deg);
+        animation-duration: 21s;
+      }
+
+      .sunbeam-2 {
+        left: 28%;
+        width: 24vw;
+        opacity: 0.48;
+        transform: rotate(-26deg);
+        animation-duration: 26s;
+        animation-delay: -7s;
+      }
+
+      .sunbeam-3 {
+        left: 56%;
+        width: 19vw;
+        opacity: 0.3;
+        transform: rotate(-24deg);
+        animation-duration: 31s;
+        animation-delay: -13s;
+      }
+
+      @keyframes sunbeamDrift {
+        0% {
+          transform: rotate(-28deg) translateX(-18px);
+          opacity: 0.56;
+        }
+        50% {
+          transform: rotate(-26deg) translateX(22px);
+          opacity: 0.78;
+        }
+        100% {
+          transform: rotate(-27deg) translateX(-6px);
+          opacity: 0.62;
+        }
+      }
+
+      /* Floating sunlit dust motes canvas */
+      #atmosphere-canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 3;
+      }
+
+      /* Emissive sparkle & pastel confetti FX canvas (top overlay) */
+      #fx-canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 60;
+      }
+
+      /* Screen-reader only */
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* Main page shell — ACES filmic subtle tonal polish */
+      .app-shell {
+        position: relative;
+        z-index: 10;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        padding: clamp(14px, 2.2vh, 26px) clamp(14px, 3vw, 32px)
+          clamp(14px, 2vh, 22px);
+        gap: clamp(12px, 1.8vh, 18px);
+        max-width: 1060px;
+        margin: 0 auto;
+        width: 100%;
+      }
+
+      /* ---------------------------------------------------------------------
+         Top Bar (3 clean zones: Brand · Difficulty Switcher · Sound/Restart)
+         --------------------------------------------------------------------- */
+      .top-bar {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 11px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        color: var(--ink-espresso);
+      }
+
+      .brand-mark {
+        width: 34px;
+        height: 34px;
+        display: block;
+        flex-shrink: 0;
+        filter: drop-shadow(0 3px 6px rgba(59, 36, 26, 0.16))
+          drop-shadow(0 1px 1px rgba(255, 250, 244, 0.8));
+      }
+
+      .brand-title {
+        font-family: var(--font-display);
+        font-size: clamp(1.48rem, 2.3vw, 1.9rem);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1;
+        margin: 0;
+        color: var(--espresso-satin);
+        text-shadow: 0 1px 0 rgba(255, 252, 248, 0.85),
+          0 2px 10px rgba(72, 44, 30, 0.08);
+      }
+
+      /* Frosted-Glass Subsurface-Lit Segmented Difficulty Control */
+      .difficulty-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px;
+        background:
+          linear-gradient(
+            145deg,
+            rgba(235, 222, 208, 0.72) 0%,
+            rgba(226, 210, 196, 0.62) 100%
+          );
+        backdrop-filter: blur(14px) saturate(1.18);
+        -webkit-backdrop-filter: blur(14px) saturate(1.18);
+        border: 1px solid rgba(112, 82, 62, 0.18);
+        border-radius: 15px;
+        box-shadow:
+          inset 0 2px 6px rgba(62, 38, 26, 0.11),
+          inset 0 -1px 0 rgba(255, 252, 248, 0.7),
+          0 3px 10px -4px rgba(62, 38, 26, 0.12);
+      }
+
+      .diff-btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--ink-mocha);
+        font-family: inherit;
+        font-size: 0.85rem;
+        font-weight: 600;
+        padding: 8px 14px;
+        min-height: 40px;
+        border-radius: 11px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        position: relative;
+        transition:
+          background-color 180ms var(--ease-settle),
+          color 180ms var(--ease-settle),
+          box-shadow 180ms var(--ease-settle),
+          transform 140ms var(--ease-settle);
+      }
+
+      .diff-btn:hover {
+        color: var(--ink-espresso);
+        background: rgba(255, 251, 247, 0.5);
+      }
+
+      .diff-btn:active {
+        transform: scale(0.97);
+      }
+
+      .diff-btn[aria-pressed="true"] {
+        background: linear-gradient(
+          155deg,
+          rgba(255, 253, 250, 0.96) 0%,
+          rgba(252, 238, 242, 0.9) 100%
+        );
+        color: var(--ink-espresso);
+        box-shadow:
+          0 3px 9px -2px rgba(59, 36, 26, 0.16),
+          0 1px 2px rgba(59, 36, 26, 0.08),
+          inset 0 1px 0 rgba(255, 255, 255, 0.95),
+          inset 0 -1.5px 3px rgba(213, 121, 146, 0.18);
+      }
+
+      .diff-size {
+        font-weight: 500;
+        font-size: 0.78rem;
+        color: var(--ink-latte);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .diff-btn[aria-pressed="true"] .diff-size {
+        color: var(--pink-deep);
+      }
+
+      /* Action buttons (Frosted Glass with Fresnel Top Rim & SSS Glow) */
+      .actions-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .btn-icon,
+      .btn-secondary,
+      .btn-primary {
+        appearance: none;
+        font-family: inherit;
+        font-size: 0.875rem;
+        font-weight: 600;
+        min-height: 40px;
+        border-radius: var(--radius-control);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition:
+          background 180ms var(--ease-settle),
+          border-color 180ms var(--ease-settle),
+          color 180ms var(--ease-settle),
+          transform 140ms var(--ease-settle),
+          box-shadow 180ms var(--ease-settle);
+      }
+
+      .btn-icon,
+      .btn-secondary {
+        background: linear-gradient(
+          155deg,
+          rgba(255, 252, 248, 0.86) 0%,
+          rgba(248, 236, 232, 0.72) 100%
+        );
+        backdrop-filter: blur(14px) saturate(1.16);
+        -webkit-backdrop-filter: blur(14px) saturate(1.16);
+        border: 1px solid rgba(112, 82, 62, 0.19);
+        color: var(--ink-espresso);
+        box-shadow:
+          0 4px 12px -4px rgba(59, 36, 26, 0.14),
+          inset 0 1px 0 rgba(255, 255, 255, 0.92),
+          inset 0 -1px 3px rgba(213, 121, 146, 0.1);
+      }
+
+      .btn-icon {
+        width: 40px;
+        padding: 0;
+        color: var(--ink-mocha);
+      }
+
+      .btn-icon:hover,
+      .btn-secondary:hover {
+        background: linear-gradient(
+          155deg,
+          rgba(255, 253, 251, 0.95) 0%,
+          rgba(252, 234, 240, 0.88) 100%
+        );
+        border-color: rgba(213, 121, 146, 0.48);
+        color: var(--ink-espresso);
+        box-shadow:
+          0 6px 16px -4px rgba(59, 36, 26, 0.17),
+          0 0 14px -4px var(--pink-sss),
+          inset 0 1px 0 rgba(255, 255, 255, 0.98);
+      }
+
+      .btn-icon[aria-pressed="true"] {
+        background: rgba(234, 222, 209, 0.75);
+        color: var(--ink-latte);
+        box-shadow: inset 0 1.5px 4px rgba(59, 36, 26, 0.12);
+      }
+
+      .btn-secondary {
+        padding: 8px 16px;
+      }
+
+      .btn-primary {
+        padding: 11px 24px;
+        min-height: 44px;
+        background: linear-gradient(
+          160deg,
+          #4b3428 0%,
+          #35231a 60%,
+          #2c1d15 100%
+        );
+        border: 1px solid #2b1c14;
+        color: #fffbf7;
+        box-shadow:
+          0 8px 20px -6px rgba(51, 34, 26, 0.46),
+          0 2px 4px rgba(51, 34, 26, 0.22),
+          inset 0 1px 0 rgba(255, 232, 224, 0.28);
+      }
+
+      .btn-primary:hover {
+        background: linear-gradient(
+          160deg,
+          #5c4032 0%,
+          #402b21 60%,
+          #34221a 100%
+        );
+        transform: translateY(-1px);
+        box-shadow:
+          0 12px 24px -6px rgba(51, 34, 26, 0.48),
+          0 0 16px -4px rgba(241, 195, 207, 0.45),
+          inset 0 1px 0 rgba(255, 240, 232, 0.36);
+      }
+
+      .btn-icon:active,
+      .btn-secondary:active,
+      .btn-primary:active {
+        transform: scale(0.97);
+      }
+
+      .btn-icon svg,
+      .btn-secondary svg {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+      }
+
+      /* Shared crisp Fresnel focus ring */
+      :is(button, a, [tabindex]):focus-visible {
+        outline: 2.5px solid var(--pink-deep);
+        outline-offset: 2px;
+      }
+
+      /* ---------------------------------------------------------------------
+         Live HUD Strip — Frosted Translucent Glass with Subsurface Scattering
+         --------------------------------------------------------------------- */
+      .hud-tray {
+        position: relative;
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        align-items: center;
+        background:
+          radial-gradient(
+            ellipse 70% 130% at 15% -20%,
+            rgba(255, 252, 248, 0.92) 0%,
+            transparent 60%
+          ),
+          radial-gradient(
+            ellipse 65% 120% at 86% 120%,
+            rgba(247, 206, 219, 0.42) 0%,
+            transparent 60%
+          ),
+          var(--surface-glass);
+        backdrop-filter: blur(18px) saturate(1.22);
+        -webkit-backdrop-filter: blur(18px) saturate(1.22);
+        border: 1px solid rgba(255, 252, 248, 0.8);
+        border-radius: var(--radius-panel);
+        box-shadow:
+          /* Soft directional ground shadow */
+          4px 10px 26px -10px rgba(59, 36, 26, 0.16),
+          /* Tight ambient occlusion base */
+          0 2px 6px rgba(59, 36, 26, 0.08),
+          /* Outer satin espresso edge kiss */
+          0 0 0 1px rgba(112, 82, 62, 0.15),
+          /* Sunlit Fresnel upper-left inner bevel */
+          inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.92),
+          /* Subtle warm pink subsurface bounce along bottom rim */
+          inset -1px -2px 10px rgba(226, 152, 174, 0.18);
+        padding: 11px 8px;
+        overflow: hidden;
+      }
+
+      /* Subtle ceramic/glass micro-grain on HUD */
+      .hud-tray::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: var(--tex-micro-scratches);
+        background-size: 256px 256px;
+        opacity: 0.2;
+        pointer-events: none;
+        mix-blend-mode: soft-light;
+      }
+
+      .hud-cell {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        padding: 2px 10px;
+        min-width: 0;
+      }
+
+      .hud-cell + .hud-cell::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 18%;
+        bottom: 18%;
+        width: 1px;
+        background: linear-gradient(
+          180deg,
+          transparent 0%,
+          rgba(118, 86, 66, 0.2) 30%,
+          rgba(118, 86, 66, 0.2) 70%,
+          transparent 100%
+        );
+      }
+
+      .hud-label {
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        color: var(--ink-latte);
+        white-space: nowrap;
+      }
+
+      .hud-value-row {
+        display: inline-flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 6px;
+        min-height: 1.7rem;
+      }
+
+      .hud-value {
+        font-size: clamp(1.08rem, 2vw, 1.36rem);
+        font-weight: 700;
+        color: var(--ink-espresso);
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+        letter-spacing: -0.01em;
+        transition: color 200ms var(--ease-settle),
+          text-shadow 240ms var(--ease-settle);
+      }
+
+      .hud-value.pulse {
+        animation: hudBump 360ms var(--ease-settle);
+      }
+
+      @keyframes hudBump {
+        0% {
+          transform: scale(1);
+          color: var(--ink-espresso);
+          text-shadow: none;
+        }
+        45% {
+          transform: scale(1.16);
+          color: var(--pink-deep);
+          text-shadow: 0 0 14px rgba(232, 134, 162, 0.58);
+        }
+        100% {
+          transform: scale(1);
+          color: var(--ink-espresso);
+          text-shadow: none;
+        }
+      }
+
+      .hud-sub {
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: var(--pink-deep);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        opacity: 0;
+        transform: translateY(3px);
+        text-shadow: 0 0 12px rgba(238, 152, 178, 0.55);
+        transition:
+          opacity 220ms var(--ease-settle),
+          transform 220ms var(--ease-settle);
+      }
+
+      .hud-sub.active {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .hud-value-muted {
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--ink-latte);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ---------------------------------------------------------------------
+         Polished Marble & Shallow Rose-Water Serving Tray
+         Planar reflections + animated caustics + satin espresso rim
+         --------------------------------------------------------------------- */
+      .board-stage {
+        position: relative;
+        width: 100%;
+        flex: 1 1 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 4px 0;
+      }
+
+      .tray-frame {
+        position: relative;
+        width: 100%;
+        max-width: fit-content;
+        padding: clamp(16px, 2.1vw, 24px);
+        border-radius: calc(var(--radius-tray) + 6px);
+        /* Satin espresso-brown wood / lacquered rim */
+        background:
+          linear-gradient(
+            142deg,
+            #6a4938 0%,
+            #4b3226 32%,
+            #3a261d 68%,
+            #4e3427 100%
+          );
+        box-shadow:
+          /* Large warm directional cast shadow across the tabletop */
+          12px 24px 48px -16px rgba(48, 28, 18, 0.34),
+          5px 12px 20px -8px rgba(48, 28, 18, 0.22),
+          /* Tight contact ambient occlusion ring */
+          0 2px 6px rgba(48, 28, 18, 0.28),
+          /* Sunlit satin Fresnel rim highlight along top-left lip */
+          inset 1.5px 1.5px 0 rgba(255, 224, 210, 0.34),
+          inset -1.5px -1.5px 0 rgba(26, 15, 10, 0.52);
+        transition: max-width 280ms var(--ease-settle);
+      }
+
+      .tray-surface {
+        position: relative;
+        padding: clamp(14px, 1.8vw, 22px);
+        border-radius: var(--radius-tray);
+        overflow: hidden;
+        /* Polished cream-veined marble beneath shallow rose-water glaze */
+        background-color: #f6ede6;
+        background-image:
+          var(--tex-marble-tray),
+          linear-gradient(
+            145deg,
+            rgba(255, 251, 247, 0.85) 0%,
+            rgba(249, 232, 238, 0.6) 50%,
+            rgba(232, 216, 204, 0.72) 100%
+          );
+        background-size: 512px 512px, 100% 100%;
+        box-shadow:
+          /* Deep ambient occlusion crevice inside the espresso rim */
+          inset 4px 6px 18px rgba(56, 33, 22, 0.22),
+          inset -3px -3px 12px rgba(255, 250, 245, 0.65),
+          inset 0 0 0 1px rgba(255, 252, 248, 0.68);
+      }
+
+      /* Animated caustic water-light ripples + live planar card reflections */
+      #caustics-canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 1;
+        border-radius: var(--radius-tray);
+      }
+
+      /* Subtle glass surface sheen across the shallow rose-water tray */
+      .tray-sheen {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 2;
+        border-radius: var(--radius-tray);
+        background:
+          linear-gradient(
+            128deg,
+            rgba(255, 253, 250, 0.34) 0%,
+            rgba(255, 253, 250, 0.06) 32%,
+            transparent 48%,
+            rgba(246, 198, 212, 0.14) 76%,
+            rgba(255, 248, 242, 0.22) 100%
+          );
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      }
+
+      /* Card Grid sitting elevated above the reflective marble surface */
+      .card-grid {
+        position: relative;
+        z-index: 4;
+        display: grid;
+        gap: clamp(10px, 1.4vw, 16px);
+        perspective: 1200px;
+        justify-content: center;
+        align-content: center;
+      }
+
+      .card-grid[data-difficulty="easy"] {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        width: min(76vw, 500px);
+      }
+
+      .card-grid[data-difficulty="medium"] {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        width: min(74vw, 456px);
+      }
+
+      .card-grid[data-difficulty="hard"] {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        width: min(82vw, 668px);
+      }
+
+      /* ---------------------------------------------------------------------
+         Photorealistic 3D Card Slot + Dynamic Ground Shadow + Card Assembly
+         --------------------------------------------------------------------- */
+      .card-slot {
+        position: relative;
+        aspect-ratio: 10 / 11;
+        width: 100%;
+        min-height: 44px;
+        min-width: 44px;
+        transform-style: preserve-3d;
+        animation: cardDealIn 460ms var(--ease-settle) backwards;
+      }
+
+      @keyframes cardDealIn {
+        from {
+          opacity: 0;
+          transform: translate3d(0, 16px, 0) scale(0.92);
+        }
+        to {
+          opacity: 1;
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+      }
+
+      /* Dynamic warm directional cast shadow + ambient occlusion base */
+      .card-shadow {
+        position: absolute;
+        inset: 4% 2% -2% 2%;
+        border-radius: var(--radius-card);
+        pointer-events: none;
+        z-index: 0;
+        background: radial-gradient(
+          ellipse at 50% 50%,
+          rgba(54, 31, 22, 0.34) 0%,
+          rgba(68, 38, 28, 0.16) 58%,
+          transparent 84%
+        );
+        filter: blur(5px);
+        transform-origin: center center;
+        transform: translate3d(
+            calc(var(--sh-x, 4) * 1px),
+            calc(var(--sh-y, 7) * 1px),
+            0
+          )
+          scaleX(var(--sh-sx, 0.98)) scaleY(var(--sh-sy, 0.98));
+        opacity: var(--sh-op, 0.85);
+        transition:
+          transform 240ms var(--ease-settle),
+          opacity 240ms var(--ease-settle),
+          filter 240ms var(--ease-settle);
+        will-change: transform, opacity, filter;
+      }
+
+      .card-slot.is-hovering .card-shadow {
+        filter: blur(11px);
+      }
+
+      .card-slot.is-flipping .card-shadow {
+        filter: blur(14px);
+      }
+
+      /* Interactive 3D button element */
+      .memory-card {
+        appearance: none;
+        border: 0;
+        padding: 0;
+        margin: 0;
+        background: transparent;
+        width: 100%;
+        height: 100%;
+        cursor: pointer;
+        position: relative;
+        z-index: 2;
+        border-radius: var(--radius-card);
+        outline: none;
+        -webkit-tap-highlight-color: transparent;
+        transform-style: preserve-3d;
+        transform: translate3d(0, calc(var(--lift-y, 0) * 1px), 0)
+          rotateX(calc(var(--tilt-rx, 0) * 1deg))
+          rotateY(calc(var(--tilt-ry, 0) * 1deg));
+        transition: transform 200ms var(--ease-settle);
+        will-change: transform;
+      }
+
+      .memory-card.is-matched {
+        cursor: default;
+      }
+
+      /* Crisp Fresnel + Blush focus halo for keyboard navigation */
+      .memory-card:focus-visible .card-face {
+        box-shadow:
+          0 0 0 2px rgba(255, 252, 248, 0.98),
+          0 0 0 4.5px var(--pink-deep),
+          0 0 20px 2px rgba(236, 152, 178, 0.58),
+          inset 0 0 0 1.5px rgba(255, 248, 240, 0.95);
+      }
+
+      .card-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transform-style: preserve-3d;
+        transition: transform 560ms var(--ease-flip);
+        border-radius: var(--radius-card);
+        will-change: transform;
+      }
+
+      .memory-card.is-flipped .card-inner,
+      .memory-card.is-matched .card-inner {
+        transform: rotateY(180deg);
+      }
+
+      .memory-card.is-mismatch .card-inner {
+        animation: mismatchWiggle 420ms ease-in-out;
+      }
+
+      @keyframes mismatchWiggle {
+        0%,
+        100% {
+          transform: rotateY(180deg) translateX(0);
+        }
+        20% {
+          transform: rotateY(180deg) translateX(-6px);
+        }
+        45% {
+          transform: rotateY(180deg) translateX(6px);
+        }
+        70% {
+          transform: rotateY(180deg) translateX(-3px);
+        }
+      }
+
+      .memory-card.is-just-matched .card-inner {
+        animation: matchCelebrate 580ms var(--ease-settle);
+      }
+
+      @keyframes matchCelebrate {
+        0% {
+          transform: rotateY(180deg) scale(1);
+        }
+        38% {
+          transform: rotateY(180deg) scale(1.08);
+        }
+        100% {
+          transform: rotateY(180deg) scale(1);
+        }
+      }
+
+      /* Simulated 3D card slab thickness edge sandwiched cleanly between faces */
+      .card-edge {
+        position: absolute;
+        inset: -0.5px;
+        border-radius: var(--radius-card);
+        background: linear-gradient(
+          135deg,
+          #edd6dc 0%,
+          #c9a69b 45%,
+          #6f4d3f 100%
+        );
+        transform: translateZ(0px);
+        pointer-events: none;
+        backface-visibility: visible;
+      }
+
+      /* Shared Front/Back Card Face Architecture */
+      .card-face {
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius-card);
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        transition:
+          box-shadow 220ms var(--ease-settle),
+          border-color 220ms var(--ease-settle);
+      }
+
+      /* Fresnel Rim Lighting overlay (angle-dependent cream/pink silhouette) */
+      .card-fresnel {
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius-card);
+        pointer-events: none;
+        z-index: 6;
+        border: 1.5px solid rgba(255, 250, 245, 0.25);
+        background:
+          radial-gradient(
+            circle at calc(var(--glare-x, 22) * 1%)
+              calc(var(--glare-y, 18) * 1%),
+            rgba(255, 253, 249, calc(0.32 * var(--fresnel, 0.35))) 0%,
+            rgba(249, 198, 214, calc(0.2 * var(--fresnel, 0.35))) 30%,
+            transparent 62%
+          );
+        box-shadow:
+          inset 1.5px 1.5px 0
+            rgba(255, 252, 248, calc(0.55 + 0.4 * var(--fresnel, 0.35))),
+          inset -1.5px -1.5px 0
+            rgba(244, 182, 202, calc(0.18 + 0.55 * var(--fresnel, 0.35)));
+        transition: opacity 180ms ease;
+      }
+
+      /* Subsurface Scattering Backlight Bleed along translucent pink edges */
+      .card-sss {
+        position: absolute;
+        inset: -2px;
+        border-radius: calc(var(--radius-card) + 2px);
+        pointer-events: none;
+        z-index: 5;
+        background:
+          radial-gradient(
+            ellipse 70% 55% at 15% 10%,
+            rgba(255, 224, 232, calc(0.24 + 0.35 * var(--sss, 0.25))) 0%,
+            transparent 68%
+          ),
+          radial-gradient(
+            ellipse 65% 55% at 88% 92%,
+            rgba(240, 152, 178, calc(0.16 + 0.3 * var(--sss, 0.25))) 0%,
+            transparent 66%
+          );
+        mix-blend-mode: soft-light;
+      }
+
+      /* =====================================================================
+         MATTE CARD BACK — Woven Velvet-Linen Paper, High Roughness (0.86),
+         Embossed Bevel Normal Map, Satin Espresso Trim
+         ===================================================================== */
+      .card-back {
+        transform: translateZ(1.5px);
+        background-color: #ecd1d8;
+        background-image:
+          /* Subtle diagonal sunlit paper illumination */
+          linear-gradient(
+            142deg,
+            rgba(255, 247, 244, 0.56) 0%,
+            rgba(243, 213, 221, 0.2) 48%,
+            rgba(182, 140, 134, 0.24) 100%
+          ),
+          /* Woven matte linen fiber procedural texture */
+          var(--tex-linen-back),
+          /* Quilted diamond stationery weave */
+          linear-gradient(
+            135deg,
+            rgba(255, 251, 248, 0.34) 25%,
+            transparent 25%
+          ),
+          linear-gradient(
+            225deg,
+            rgba(255, 251, 248, 0.34) 25%,
+            transparent 25%
+          ),
+          linear-gradient(
+            45deg,
+            rgba(164, 118, 108, 0.14) 25%,
+            transparent 25%
+          ),
+          linear-gradient(
+            315deg,
+            rgba(164, 118, 108, 0.14) 25%,
+            transparent 25%
+          );
+        background-position: 0 0, 0 0, 10px 0, 10px 0, 0 0, 0 0;
+        background-size: 100% 100%, 256px 256px, 20px 20px, 20px 20px, 20px 20px,
+          20px 20px;
+        border: 1.5px solid #c99ca8;
+        box-shadow:
+          /* Satin espresso outer micro-bevel */
+          0 0 0 1px rgba(74, 49, 39, 0.24),
+          /* Tight contact ambient occlusion under card rim */
+          inset 0 0 0 2px rgba(255, 246, 242, 0.42),
+          /* Embossed edge normal shadow */
+          inset -2px -3px 7px rgba(102, 66, 58, 0.24),
+          inset 2px 2px 6px rgba(255, 249, 246, 0.56);
+      }
+
+      /* Normal-mapped embossed border frame on matte card back */
+      .card-back-normal {
+        position: absolute;
+        inset: 0;
+        background-image: var(--tex-normal-bevel);
+        background-size: 100% 100%;
+        opacity: 0.22;
+        mix-blend-mode: overlay;
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      .card-back-frame {
+        position: absolute;
+        inset: 7px;
+        border-radius: 10px;
+        border: 1px solid rgba(138, 86, 98, 0.34);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+        background: radial-gradient(
+          circle at 38% 32%,
+          rgba(255, 251, 248, 0.72) 0%,
+          rgba(255, 246, 244, 0.24) 68%,
+          rgba(164, 118, 122, 0.08) 100%
+        );
+        box-shadow:
+          /* Recessed pressed frame AO + top-left sunlit catchlight */
+          inset 1.5px 1.5px 3px rgba(108, 66, 72, 0.22),
+          inset -1px -1px 2px rgba(255, 252, 248, 0.72),
+          0 1px 0 rgba(255, 252, 248, 0.55);
+      }
+
+      /* Pressed velvet rosette medallion */
+      .card-back-emblem {
+        width: clamp(26px, 4.2vw, 38px);
+        height: clamp(26px, 4.2vw, 38px);
+        opacity: 0.92;
+        filter: drop-shadow(0 1px 0 rgba(255, 252, 248, 0.85))
+          drop-shadow(0 -0.8px 0.8px rgba(114, 72, 78, 0.25));
+        transition: transform 260ms var(--ease-settle),
+          filter 260ms var(--ease-settle);
+      }
+
+      .card-slot.is-hovering .card-back-emblem {
+        transform: scale(1.1) rotate(12deg);
+        filter: drop-shadow(0 2px 3px rgba(114, 72, 78, 0.28))
+          drop-shadow(0 0 8px rgba(255, 224, 232, 0.65));
+      }
+
+      /* =====================================================================
+         GLOSSY CERAMIC CARD FRONT — Low Roughness (0.18), Micro-Speckles,
+         Clearcoat Specular Glaze, Micro-Scratches, Recessed Icon Relief
+         ===================================================================== */
+      .card-front {
+        transform: rotateY(180deg) translateZ(1.5px);
+        background-color: #fffbf6;
+        background-image:
+          /* Porcelain ceramic warm base gradient */
+          linear-gradient(
+            152deg,
+            #ffffff 0%,
+            #fffaf4 52%,
+            #f3e8de 100%
+          ),
+          /* Delicate ceramic clay micro-speckles */
+          var(--tex-ceramic-front),
+          /* Ultra-fine satin polishing micro-scratches */
+          var(--tex-micro-scratches);
+        background-size: 100% 100%, 256px 256px, 256px 256px;
+        border: 1.5px solid #d9c6b4;
+        padding: 9% 8% 7%;
+        gap: 5px;
+        box-shadow:
+          /* Satin espresso outer micro-rim */
+          0 0 0 1px rgba(68, 44, 33, 0.18),
+          /* Crisp glazed top-left ceramic edge */
+          inset 2px 2px 4px rgba(255, 255, 255, 0.96),
+          /* Bottom-right cool mocha occlusion thickness */
+          inset -2px -3px 8px rgba(98, 70, 56, 0.15);
+      }
+
+      /* Glossy clearcoat roughness specular band sweeping with tilt & flip */
+      .card-gloss {
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius-card);
+        pointer-events: none;
+        z-index: 4;
+        background:
+          linear-gradient(
+            calc(118deg + var(--tilt-ry, 0) * 3.5deg),
+            transparent 0%,
+            rgba(255, 255, 255, 0.04) 28%,
+            rgba(255, 253, 250, 0.52) 44%,
+            rgba(255, 232, 240, 0.18) 52%,
+            transparent 66%
+          );
+        background-position: calc(50% + var(--tilt-ry, 0) * -6%) 0;
+        background-size: 180% 180%;
+        mix-blend-mode: screen;
+        opacity: 0.72;
+        transition: opacity 220ms ease;
+      }
+
+      /* Paired Roughness Map modulation (glossy center, softer border) */
+      .card-roughness {
+        position: absolute;
+        inset: 0;
+        background-image: var(--tex-roughness-gloss);
+        background-size: 256px 256px;
+        opacity: 0.2;
+        mix-blend-mode: soft-light;
+        pointer-events: none;
+        z-index: 3;
+      }
+
+      /* Pressed/recessed tinted porcelain well holding the cute SVG icon */
+      .card-front::before {
+        content: "";
+        position: absolute;
+        inset: 6px;
+        border-radius: 10px;
+        background:
+          radial-gradient(
+            circle at 30% 25%,
+            rgba(255, 255, 255, 0.72) 0%,
+            transparent 60%
+          ),
+          var(--card-tint, var(--pink-petal));
+        opacity: 0.8;
+        pointer-events: none;
+        box-shadow:
+          /* Recessed AO well depth */
+          inset 1.5px 2px 5px rgba(84, 54, 42, 0.15),
+          inset -1px -1px 2px rgba(255, 255, 255, 0.9),
+          0 1px 0 rgba(255, 255, 255, 0.85);
+        transition: opacity 260ms var(--ease-settle),
+          box-shadow 260ms var(--ease-settle);
+      }
+
+      /* Subtle emissive bloom halo on matched cards */
+      .memory-card.is-matched .card-front {
+        border-color: #d98aa0;
+        background-image:
+          linear-gradient(
+            152deg,
+            #ffffff 0%,
+            #fff6f8 56%,
+            #f8e2e8 100%
+          ),
+          var(--tex-ceramic-front),
+          var(--tex-micro-scratches);
+        box-shadow:
+          /* Warm pastel-pink & champagne emissive bloom */
+          0 0 0 1.5px rgba(217, 130, 153, 0.45),
+          0 0 18px 1px rgba(244, 178, 198, 0.5),
+          0 0 34px -4px rgba(243, 205, 134, 0.42),
+          inset 2px 2px 5px rgba(255, 255, 255, 0.98),
+          inset -2px -2px 8px rgba(220, 136, 162, 0.22);
+      }
+
+      .memory-card.is-matched .card-front::before {
+        opacity: 0.96;
+        box-shadow:
+          inset 1.5px 2px 4px rgba(173, 79, 105, 0.12),
+          inset -1px -1px 4px rgba(255, 255, 255, 0.95),
+          0 0 14px rgba(252, 210, 224, 0.45);
+      }
+
+      .card-slot.is-matched::after {
+        content: "";
+        position: absolute;
+        inset: -6px;
+        border-radius: calc(var(--radius-card) + 6px);
+        background: radial-gradient(
+          circle at center,
+          rgba(255, 218, 228, 0.45) 0%,
+          rgba(246, 214, 152, 0.18) 46%,
+          transparent 72%
+        );
+        pointer-events: none;
+        z-index: 1;
+        animation: matchedBloomBreath 3.6s ease-in-out infinite;
+      }
+
+      @keyframes matchedBloomBreath {
+        0%,
+        100% {
+          opacity: 0.55;
+          transform: scale(0.98);
+        }
+        50% {
+          opacity: 0.92;
+          transform: scale(1.03);
+        }
+      }
+
+      .card-art {
+        position: relative;
+        z-index: 2;
+        width: 68%;
+        max-width: 78px;
+        aspect-ratio: 1 / 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* Pressed ceramic relief + subtle icon ambient occlusion + SSS bounce */
+      .card-art svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+        filter:
+          drop-shadow(0 1px 0 rgba(255, 255, 255, 0.9))
+          drop-shadow(1.5px 2.5px 3.5px rgba(62, 38, 26, 0.18));
+      }
+
+      .card-caption {
+        position: relative;
+        z-index: 2;
+        font-size: clamp(0.62rem, 1.02vw, 0.74rem);
+        font-weight: 600;
+        color: var(--ink-mocha);
+        letter-spacing: 0.015em;
+        line-height: 1.1;
+        white-space: nowrap;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+      }
+
+      .memory-card.is-matched .card-caption {
+        color: var(--ink-espresso);
+      }
+
+      /* Floating emissive-bloom +score / combo toast */
+      .float-toast {
+        position: fixed;
+        z-index: 65;
+        pointer-events: none;
+        font-family: var(--font-sans);
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--ink-espresso);
+        background: linear-gradient(
+          155deg,
+          rgba(255, 253, 250, 0.95) 0%,
+          rgba(252, 236, 241, 0.92) 100%
+        );
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.95);
+        padding: 6px 14px;
+        border-radius: 12px;
+        box-shadow:
+          0 10px 26px -6px rgba(59, 36, 26, 0.22),
+          0 0 22px 2px rgba(246, 182, 200, 0.52),
+          0 0 0 1px rgba(213, 121, 146, 0.35);
+        white-space: nowrap;
+        transform: translate(-50%, -50%);
+        animation: toastRise 1000ms var(--ease-settle) forwards;
+      }
+
+      .float-toast.is-combo {
+        color: var(--pink-deep);
+        box-shadow:
+          0 10px 28px -6px rgba(173, 79, 105, 0.28),
+          0 0 28px 4px rgba(246, 198, 128, 0.55),
+          0 0 0 1px rgba(213, 121, 146, 0.55);
+      }
+
+      @keyframes toastRise {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -18%) scale(0.84);
+        }
+        20% {
+          opacity: 1;
+          transform: translate(-50%, -68%) scale(1.06);
+        }
+        76% {
+          opacity: 1;
+          transform: translate(-50%, -118%) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -152%) scale(0.95);
+        }
+      }
+
+      /* Quiet Keyboard Hint Footer */
+      .footer-hint {
+        width: 100%;
+        text-align: center;
+        font-size: 0.79rem;
+        color: var(--ink-latte);
+        line-height: 1.5;
+        margin: 0;
+        padding-top: 2px;
+        text-shadow: 0 1px 0 rgba(255, 252, 248, 0.72);
+      }
+
+      .kbd {
+        font-family: inherit;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--ink-mocha);
+        background: rgba(255, 252, 248, 0.85);
+        border: 1px solid rgba(112, 82, 62, 0.22);
+        border-bottom-width: 2px;
+        border-radius: 5px;
+        padding: 1px 6px;
+        display: inline-block;
+        line-height: 1.35;
+        box-shadow: 0 1px 2px rgba(59, 36, 26, 0.08);
+      }
+
+      .sep {
+        margin: 0 8px;
+        opacity: 0.5;
+      }
+
+      /* ---------------------------------------------------------------------
+         Win Modal Overlay — Frosted Glass + Subsurface Warmth + ACES Polish
+         --------------------------------------------------------------------- */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        background: radial-gradient(
+          circle at 50% 42%,
+          rgba(255, 232, 224, 0.16) 0%,
+          rgba(46, 28, 20, 0.44) 100%
+        );
+        backdrop-filter: blur(8px) saturate(1.1);
+        -webkit-backdrop-filter: blur(8px) saturate(1.1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 260ms var(--ease-settle);
+      }
+
+      .modal-backdrop[hidden] {
+        display: none;
+      }
+
+      .modal-backdrop.is-open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 444px;
+        background:
+          radial-gradient(
+            ellipse 90% 60% at 15% 0%,
+            rgba(255, 253, 250, 0.96) 0%,
+            transparent 65%
+          ),
+          radial-gradient(
+            ellipse 80% 60% at 90% 100%,
+            rgba(249, 208, 220, 0.55) 0%,
+            transparent 60%
+          ),
+          var(--surface-glass-strong);
+        backdrop-filter: blur(22px) saturate(1.25);
+        -webkit-backdrop-filter: blur(22px) saturate(1.25);
+        border: 1px solid rgba(255, 253, 250, 0.9);
+        border-radius: 26px;
+        box-shadow:
+          0 32px 72px -18px rgba(42, 24, 16, 0.36),
+          0 0 0 1px rgba(112, 82, 62, 0.16),
+          0 0 42px -10px rgba(246, 188, 206, 0.45),
+          inset 2px 2px 0 rgba(255, 255, 255, 0.95);
+        padding: 32px 28px 26px;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+        transform: translateY(18px) scale(0.94);
+        transition: transform 340ms var(--ease-settle);
+      }
+
+      .modal-backdrop.is-open .modal-card {
+        transform: translateY(0) scale(1);
+      }
+
+      .modal-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 6px;
+        background: linear-gradient(
+          90deg,
+          var(--pink-pastel),
+          #f5d5b0,
+          var(--pink-rose),
+          var(--pink-pastel)
+        );
+      }
+
+      .modal-emblem {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle at 35% 30%,
+          #fff9fb 0%,
+          #f8dbe4 72%,
+          #eec0ce 100%
+        );
+        border: 1px solid rgba(255, 255, 255, 0.9);
+        box-shadow:
+          0 8px 20px -6px rgba(173, 79, 105, 0.3),
+          0 0 24px rgba(244, 204, 134, 0.5),
+          inset 1.5px 1.5px 3px rgba(255, 255, 255, 0.95);
+      }
+
+      .modal-emblem svg {
+        width: 34px;
+        height: 34px;
+      }
+
+      .modal-title {
+        font-family: var(--font-display);
+        font-size: 1.88rem;
+        font-weight: 600;
+        color: var(--ink-espresso);
+        margin: 0 0 6px;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+      }
+
+      .modal-subtitle {
+        margin: 0 0 22px;
+        font-size: 0.92rem;
+        color: var(--ink-mocha);
+        line-height: 1.45;
+      }
+
+      .best-note {
+        color: var(--pink-deep);
+        font-weight: 700;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+
+      .stat-box {
+        background: rgba(247, 238, 230, 0.72);
+        border: 1px solid rgba(112, 82, 62, 0.14);
+        border-radius: 14px;
+        padding: 12px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        box-shadow:
+          inset 1px 1.5px 4px rgba(68, 42, 30, 0.08),
+          inset -1px -1px 0 rgba(255, 252, 248, 0.85);
+      }
+
+      .stat-box-label {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--ink-latte);
+        letter-spacing: 0.03em;
+      }
+
+      .stat-box-value {
+        font-size: 1.28rem;
+        font-weight: 700;
+        color: var(--ink-espresso);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .score-breakdown {
+        font-size: 0.79rem;
+        color: var(--ink-latte);
+        margin: 0 0 22px;
+        line-height: 1.5;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .modal-actions {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .modal-actions .btn-primary {
+        flex: 1 1 160px;
+      }
+
+      .modal-actions .btn-secondary {
+        min-height: 44px;
+        padding: 10px 18px;
+      }
+
+      /* ---------------------------------------------------------------------
+         Responsive Adjustments
+         --------------------------------------------------------------------- */
+      @media (max-width: 780px) {
+        .top-bar {
+          gap: 12px;
+        }
+
+        .difficulty-group {
+          order: 3;
+          width: 100%;
+          justify-content: space-between;
+        }
+
+        .diff-btn {
+          flex: 1 1 0;
+          justify-content: center;
+          padding: 8px 8px;
+          font-size: 0.82rem;
+        }
+
+        .hud-tray {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          row-gap: 10px;
+          padding: 12px 6px;
+        }
+
+        .hud-cell:nth-child(4)::before {
+          display: none;
+        }
+
+        .hud-cell:nth-child(4) {
+          grid-column: 1 / 2;
+        }
+
+        .hud-cell:nth-child(5) {
+          grid-column: 2 / 4;
+        }
+
+        .card-grid[data-difficulty="hard"] {
+          width: min(84vw, 600px);
+        }
+      }
+
+      @media (max-width: 560px) {
+        .app-shell {
+          padding: 12px 10px 16px;
+          gap: 10px;
+        }
+
+        .tray-frame {
+          width: 100%;
+          max-width: 100%;
+          padding: 10px;
+          border-radius: 22px;
+        }
+
+        .tray-surface {
+          padding: 10px;
+          border-radius: 16px;
+        }
+
+        /* Reflow Hard 6×4 into 4×6 on narrow phones */
+        .card-grid[data-difficulty="easy"],
+        .card-grid[data-difficulty="medium"],
+        .card-grid[data-difficulty="hard"] {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          width: 100%;
+        }
+
+        .card-front {
+          padding: 8% 6% 6%;
+          gap: 3px;
+        }
+
+        .card-back-frame {
+          inset: 5px;
+        }
+
+        .card-caption {
+          font-size: 0.6rem;
+        }
+
+        .footer-hint {
+          display: none;
+        }
+
+        .modal-card {
+          padding: 26px 20px 22px;
+        }
+      }
+
+      @media (max-width: 390px) {
+        .diff-size {
+          display: none;
+        }
+
+        .hud-tray {
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          padding: 10px 4px;
+        }
+
+        .hud-cell {
+          padding: 2px 3px;
+        }
+
+        .hud-cell:nth-child(4)::before {
+          display: block;
+        }
+
+        .hud-cell:nth-child(4),
+        .hud-cell:nth-child(5) {
+          grid-column: auto;
+        }
+
+        .hud-value {
+          font-size: 0.98rem;
+        }
+
+        .hud-label {
+          font-size: 0.66rem;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 120ms !important;
+        }
+        .sunbeam {
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Inline SVG Filters: Pressed Ceramic Relief Lighting & ACES Filmic Curve -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <filter id="icon-relief" x="-15%" y="-15%" width="130%" height="130%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="1.1" result="bump" />
+          <feSpecularLighting
+            in="bump"
+            surfaceScale="2.2"
+            specularConstant="0.55"
+            specularExponent="18"
+            lighting-color="#fff8f0"
+            result="spec"
+          >
+            <fePointLight x="-40" y="-40" z="90" />
+          </feSpecularLighting>
+          <feComposite in="spec" in2="SourceAlpha" operator="in" result="specClip" />
+          <feBlend in="SourceGraphic" in2="specClip" mode="screen" />
+        </filter>
+      </defs>
+    </svg>
+
+    <!-- Drifting volumetric café-window sunbeams -->
+    <div class="volumetric-layer" aria-hidden="true">
+      <div class="sunbeam sunbeam-1"></div>
+      <div class="sunbeam sunbeam-2"></div>
+      <div class="sunbeam sunbeam-3"></div>
+    </div>
+
+    <!-- Ambient drifting sunlit dust motes -->
+    <canvas id="atmosphere-canvas" aria-hidden="true"></canvas>
+
+    <!-- Emissive bloom sparkles & pastel confetti canvas -->
+    <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+    <!-- Screen reader live status updates -->
+    <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="app-shell">
+      <!-- Header: Brand · Difficulty Selector · Audio & Restart -->
+      <header class="top-bar">
+        <div class="brand">
+          <svg
+            class="brand-mark"
+            viewBox="0 0 36 36"
+            fill="none"
+            aria-hidden="true"
+          >
+            <rect
+              x="2"
+              y="2"
+              width="32"
+              height="32"
+              rx="10"
+              fill="#FCEEF2"
+              stroke="#E2BCC8"
+              stroke-width="1.5"
+            />
+            <g transform="translate(18 18)">
+              <circle cx="0" cy="-6" r="4.2" fill="#F0B3C2" />
+              <circle cx="5.7" cy="-1.9" r="4.2" fill="#F7CCD7" />
+              <circle cx="3.5" cy="4.9" r="4.2" fill="#F0B3C2" />
+              <circle cx="-3.5" cy="4.9" r="4.2" fill="#F7CCD7" />
+              <circle cx="-5.7" cy="-1.9" r="4.2" fill="#F0B3C2" />
+              <circle cx="0" cy="0" r="3" fill="#FFF6E5" stroke="#C99649" stroke-width="1.2" />
+            </g>
+          </svg>
+          <h1 class="brand-title">Pastel Match</h1>
+        </div>
+
+        <nav
+          class="difficulty-group"
+          role="group"
+          aria-label="Difficulty level"
+        >
+          <button
+            type="button"
+            class="diff-btn"
+            data-difficulty="easy"
+            aria-pressed="true"
+          >
+            <span>Easy</span>
+            <span class="diff-size">4×3</span>
+          </button>
+          <button
+            type="button"
+            class="diff-btn"
+            data-difficulty="medium"
+            aria-pressed="false"
+          >
+            <span>Medium</span>
+            <span class="diff-size">4×4</span>
+          </button>
+          <button
+            type="button"
+            class="diff-btn"
+            data-difficulty="hard"
+            aria-pressed="false"
+          >
+            <span>Hard</span>
+            <span class="diff-size">6×4</span>
+          </button>
+        </nav>
+
+        <div class="actions-group">
+          <button
+            type="button"
+            id="mute-btn"
+            class="btn-icon"
+            aria-label="Mute sound effects"
+            aria-pressed="false"
+            title="Toggle sound (M)"
+          >
+            <svg
+              id="icon-sound-on"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg
+              id="icon-sound-off"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              style="display: none"
+            >
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            id="restart-btn"
+            class="btn-secondary"
+            title="Restart game (R)"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span>Restart</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Live HUD -->
+      <section class="hud-tray" aria-label="Game statistics">
+        <div class="hud-cell">
+          <span class="hud-label">Score</span>
+          <div class="hud-value-row">
+            <span id="hud-score" class="hud-value">0</span>
+            <span id="hud-combo" class="hud-sub" aria-live="polite"></span>
+          </div>
+        </div>
+
+        <div class="hud-cell">
+          <span class="hud-label">Moves</span>
+          <div class="hud-value-row">
+            <span id="hud-moves" class="hud-value">0</span>
+          </div>
+        </div>
+
+        <div class="hud-cell">
+          <span class="hud-label">Pairs</span>
+          <div class="hud-value-row">
+            <span id="hud-pairs" class="hud-value">0</span>
+            <span id="hud-total-pairs" class="hud-value-muted">/ 6</span>
+          </div>
+        </div>
+
+        <div class="hud-cell">
+          <span class="hud-label">Time</span>
+          <div class="hud-value-row">
+            <span id="hud-timer" class="hud-value">00:00</span>
+          </div>
+        </div>
+
+        <div class="hud-cell">
+          <span class="hud-label">Best</span>
+          <div class="hud-value-row">
+            <span id="hud-best" class="hud-value">—</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Elevated Espresso-Rimmed Polished Marble & Rose-Water Tray -->
+      <main class="board-stage">
+        <div class="tray-frame">
+          <div class="tray-surface" id="tray-surface">
+            <!-- Real-time animated caustics + live planar card reflections -->
+            <canvas id="caustics-canvas" aria-hidden="true"></canvas>
+            <div class="tray-sheen" aria-hidden="true"></div>
+            <div
+              id="card-grid"
+              class="card-grid"
+              data-difficulty="easy"
+              role="group"
+              aria-label="Memory matching cards"
+            ></div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Quiet keyboard hint -->
+      <footer class="footer-hint">
+        <span class="kbd">↑</span>
+        <span class="kbd">↓</span>
+        <span class="kbd">←</span>
+        <span class="kbd">→</span>
+        to move
+        <span class="sep">·</span>
+        <span class="kbd">Enter</span> or <span class="kbd">Space</span>
+        to flip
+        <span class="sep">·</span>
+        <span class="kbd">R</span> to restart
+        <span class="sep">·</span>
+        <span class="kbd">M</span> to mute
+      </footer>
+    </div>
+
+    <!-- Win Modal -->
+    <div
+      id="win-modal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="win-title"
+      aria-describedby="win-subtitle"
+      hidden
+    >
+      <div class="modal-card">
+        <div class="modal-emblem" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <path
+              d="M24 8l3.7 7.6 8.3 1.2-6 5.9 1.4 8.3-7.4-3.9-7.4 3.9 1.4-8.3-6-5.9 8.3-1.2L24 8z"
+              fill="#F6D7A0"
+              stroke="#B9823C"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+            <circle cx="10" cy="14" r="2.2" fill="#E89CB0" />
+            <circle cx="38" cy="13" r="1.9" fill="#D98299" />
+            <circle cx="12" cy="36" r="1.8" fill="#D4A359" />
+            <circle cx="36" cy="35" r="2.3" fill="#E89CB0" />
+          </svg>
+        </div>
+
+        <h2 id="win-title" class="modal-title">All Pairs Matched!</h2>
+        <p id="win-subtitle" class="modal-subtitle">
+          Finished Easy in 00:00.
+        </p>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-box-label">Final Score</span>
+            <span id="modal-score" class="stat-box-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-box-label">Best Score</span>
+            <span id="modal-best" class="stat-box-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-box-label">Moves</span>
+            <span id="modal-moves" class="stat-box-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-box-label">Time</span>
+            <span id="modal-time" class="stat-box-value">00:00</span>
+          </div>
+        </div>
+
+        <p id="modal-breakdown" class="score-breakdown"></p>
+
+        <div class="modal-actions">
+          <button type="button" id="play-again-btn" class="btn-primary">
+            Play Again
+          </button>
+          <button type="button" id="next-level-btn" class="btn-secondary">
+            Next Level
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const REDUCED_MOTION =
+          window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        /* ===================================================================
+           1. ACES Filmic Tone Mapping Curve Helper
+           Maps linear HDR radiance -> buttery, creamy display values
+           =================================================================== */
+        function acesToneMap(x) {
+          const v = Math.max(0, x);
+          const mapped = (v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14);
+          return Math.max(0, Math.min(1, mapped));
+        }
+
+        function acesRgb(r, g, b, exposure = 1.0) {
+          const tr = Math.round(acesToneMap((r / 255) * exposure) * 255);
+          const tg = Math.round(acesToneMap((g / 255) * exposure) * 255);
+          const tb = Math.round(acesToneMap((b / 255) * exposure) * 255);
+          return `rgb(${tr}, ${tg}, ${tb})`;
+        }
+
+        /* ===================================================================
+           2. Procedural PBR Texture Synthesizer
+           Generates seamless linen, ceramic speckles, marble veins, micro-
+           scratches, paired roughness maps, and tangent-space normal maps
+           =================================================================== */
+        function mulberry32(seed) {
+          let a = seed >>> 0;
+          return () => {
+            a |= 0;
+            a = (a + 0x6d2b79f5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+
+        function generateProceduralTextures() {
+          const root = document.documentElement.style;
+
+          // (A) Warm travertine / fine plaster tabletop grain (256×256)
+          {
+            const size = 256;
+            const c = document.createElement("canvas");
+            c.width = c.height = size;
+            const ctx = c.getContext("2d");
+            const img = ctx.createImageData(size, size);
+            const d = img.data;
+            const rand = mulberry32(101);
+            for (let i = 0; i < size * size; i++) {
+              const x = i % size;
+              const y = (i - x) / size;
+              const wave =
+                Math.sin((x / size) * Math.PI * 6) *
+                  Math.cos((y / size) * Math.PI * 4) *
+                  5;
+              const grain = (rand() - 0.5) * 18 + wave;
+              const base = 246 + grain;
+              const isSpeck = rand() > 0.992;
+              const p = i * 4;
+              if (isSpeck) {
+                d[p] = 178;
+                d[p + 1] = 152;
+                d[p + 2] = 132;
+                d[p + 3] = 255;
+              } else {
+                d[p] = Math.min(255, Math.max(0, base));
+                d[p + 1] = Math.min(255, Math.max(0, base - 4));
+                d[p + 2] = Math.min(255, Math.max(0, base - 10));
+                d[p + 3] = 255;
+              }
+            }
+            ctx.putImageData(img, 0, 0);
+            root.setProperty("--tex-table-grain", `url(${c.toDataURL("image/png")})`);
+          }
+
+          // (B) Matte woven linen / velvet fiber grain for card backs (256×256)
+          {
+            const size = 256;
+            const c = document.createElement("canvas");
+            c.width = c.height = size;
+            const ctx = c.getContext("2d");
+            const img = ctx.createImageData(size, size);
+            const d = img.data;
+            const rand = mulberry32(202);
+            for (let y = 0; y < size; y++) {
+              const rowFiber = Math.sin(y * 1.45) * 7 + (rand() - 0.5) * 6;
+              for (let x = 0; x < size; x++) {
+                const colFiber = Math.cos(x * 1.45) * 7;
+                const weave = (x % 4 < 2) === (y % 4 < 2) ? 6 : -6;
+                const n = (rand() - 0.5) * 18 + (rowFiber + colFiber) * 0.65 + weave * 0.5;
+                const p = (y * size + x) * 4;
+                const v = Math.max(0, Math.min(255, 224 + n));
+                d[p] = v;
+                d[p + 1] = Math.max(0, v - 10);
+                d[p + 2] = Math.max(0, v - 8);
+                d[p + 3] = 95;
+              }
+            }
+            ctx.putImageData(img, 0, 0);
+            // Tiny random natural cotton pulp fibers
+            ctx.strokeStyle = "rgba(116, 74, 82, 0.14)";
+            ctx.lineWidth = 0.7;
+            for (let i = 0; i < 65; i++) {
+              const fx = rand() * size;
+              const fy = rand() * size;
+              const len = 3 + rand() * 8;
+              const ang = rand() * Math.PI * 2;
+              ctx.beginPath();
+              ctx.moveTo(fx, fy);
+              ctx.lineTo(fx + Math.cos(ang) * len, fy + Math.sin(ang) * len);
+              ctx.stroke();
+            }
+            root.setProperty("--tex-linen-back", `url(${c.toDataURL("image/png")})`);
+          }
+
+          // (C) Ceramic micro-speckles for glossy card fronts (256×256)
+          {
+            const size = 256;
+            const c = document.createElement("canvas");
+            c.width = c.height = size;
+            const ctx = c.getContext("2d");
+            const rand = mulberry32(303);
+            ctx.clearRect(0, 0, size, size);
+            // Soft porcelain mottling
+            for (let i = 0; i < 120; i++) {
+              const x = rand() * size;
+              const y = rand() * size;
+              const r = 4 + rand() * 14;
+              const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+              grad.addColorStop(0, "rgba(232, 214, 200, 0.08)");
+              grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+              ctx.fillStyle = grad;
+              ctx.fillRect(x - r, y - r, r * 2, r * 2);
+            }
+            // Delicate espresso / terracotta ceramic micro-speckles
+            for (let i = 0; i < 150; i++) {
+              const x = rand() * size;
+              const y = rand() * size;
+              const r = 0.4 + rand() * 0.95;
+              const tone = rand();
+              ctx.fillStyle =
+                tone > 0.65
+                  ? `rgba(116, 78, 60, ${0.12 + rand() * 0.14})`
+                  : tone > 0.3
+                    ? `rgba(182, 126, 134, ${0.1 + rand() * 0.12})`
+                    : `rgba(154, 122, 98, ${0.09 + rand() * 0.12})`;
+              ctx.beginPath();
+              ctx.arc(x, y, r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            root.setProperty(
+              "--tex-ceramic-front",
+              `url(${c.toDataURL("image/png")})`
+            );
+          }
+
+          // (D) Micro-scratches for glossy clearcoat & satin espresso trims
+          {
+            const size = 256;
+            const c = document.createElement("canvas");
+            c.width = c.height = size;
+            const ctx = c.getContext("2d");
+            const rand = mulberry32(404);
+            for (let i = 0; i < 42; i++) {
+              const x = rand() * size;
+              const y = rand() * size;
+              const len = 14 + rand() * 44;
+              const ang = -0.35 + (rand() - 0.5) * 0.9;
+              ctx.strokeStyle =
+                rand() > 0.5
+                  ? `rgba(255, 255, 255, ${0.14 + rand() * 0.14})`
+                  : `rgba(128, 96, 80, ${0.06 + rand() * 0.08})`;
+              ctx.lineWidth = 0.65;
+              ctx.beginPath();
+              ctx.moveTo(x, y);
+              ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+              ctx.stroke();
+            }
+            root.setProperty(
+              "--tex-micro-scratches",
+              `url(${c.toDataURL("image/png")})`
+            );
+          }
+
+          // (E) Tangent-space Normal Map for embossed card back borders (128×140)
+          {
+            const w = 128;
+            const h = 140;
+            const c = document.createElement("canvas");
+            c.width = w;
+            c.height = h;
+            const ctx = c.getContext("2d");
+            const heightField = new Float32Array(w * h);
+            const rand = mulberry32(505);
+            for (let y = 0; y < h; y++) {
+              for (let x = 0; x < w; x++) {
+                const dx = Math.min(x, w - 1 - x);
+                const dy = Math.min(y, h - 1 - y);
+                const edgeDist = Math.min(dx, dy);
+                // Embossed outer rim + recessed inner groove
+                let z = 0.5;
+                if (edgeDist < 6) z += (6 - edgeDist) * 0.09;
+                if (edgeDist >= 10 && edgeDist <= 13) z -= 0.24;
+                // Subtle quilted pillowing inside frame
+                if (edgeDist > 13) {
+                  const qx = ((x + y) % 20) / 20 - 0.5;
+                  const qy = ((x - y + 200) % 20) / 20 - 0.5;
+                  z += (0.25 - (qx * qx + qy * qy)) * 0.45;
+                }
+                z += (rand() - 0.5) * 0.03;
+                heightField[y * w + x] = z;
+              }
+            }
+            const img = ctx.createImageData(w, h);
+            const d = img.data;
+            const strength = 2.6;
+            for (let y = 1; y < h - 1; y++) {
+              for (let x = 1; x < w - 1; x++) {
+                const gx =
+                  (heightField[y * w + (x + 1)] -
+                    heightField[y * w + (x - 1)]) *
+                  strength;
+                const gy =
+                  (heightField[(y + 1) * w + x] -
+                    heightField[(y - 1) * w + x]) *
+                  strength;
+                const gz = 1.0;
+                const inv = 1 / Math.hypot(gx, gy, gz);
+                const p = (y * w + x) * 4;
+                d[p] = Math.round((-gx * inv * 0.5 + 0.5) * 255);
+                d[p + 1] = Math.round((-gy * inv * 0.5 + 0.5) * 255);
+                d[p + 2] = Math.round((gz * inv * 0.5 + 0.5) * 255);
+                d[p + 3] = 255;
+              }
+            }
+            ctx.putImageData(img, 0, 0);
+            root.setProperty(
+              "--tex-normal-bevel",
+              `url(${c.toDataURL("image/png")})`
+            );
+          }
+
+          // (F) Paired Roughness Map for glossy ceramic card fronts (256×256)
+          {
+            const size = 256;
+            const c = document.createElement("canvas");
+            c.width = c.height = size;
+            const ctx = c.getContext("2d");
+            const img = ctx.createImageData(size, size);
+            const d = img.data;
+            const rand = mulberry32(606);
+            for (let y = 0; y < size; y++) {
+              for (let x = 0; x < size; x++) {
+                const nx = (x / size - 0.5) * 2;
+                const ny = (y / size - 0.5) * 2;
+                const rDist = Math.hypot(nx, ny);
+                // Smooth low roughness in center, higher matte roughness at outer lip
+                const v = Math.max(
+                  0,
+                  Math.min(255, 58 + rDist * 115 + (rand() - 0.5) * 28)
+                );
+                const p = (y * size + x) * 4;
+                d[p] = d[p + 1] = d[p + 2] = v;
+                d[p + 3] = 255;
+              }
+            }
+            ctx.putImageData(img, 0, 0);
+            root.setProperty(
+              "--tex-roughness-gloss",
+              `url(${c.toDataURL("image/png")})`
+            );
+          }
+
+          // (G) Polished cream & blush-veined marble serving tray (512×512)
+          {
+            const size = 512;
+            const c = document.createElement("canvas");
+            c.width = c.height = size;
+            const ctx = c.getContext("2d");
+            const rand = mulberry32(707);
+
+            // Soft cream porcelain base
+            const bg = ctx.createLinearGradient(0, 0, size, size);
+            bg.addColorStop(0, "#faf4ee");
+            bg.addColorStop(0.5, "#f5e9e4");
+            bg.addColorStop(1, "#ebdcd3");
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, size, size);
+
+            // Subtle cloudy mineral washes
+            for (let i = 0; i < 22; i++) {
+              const x = rand() * size;
+              const y = rand() * size;
+              const r = 60 + rand() * 140;
+              const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+              const blush = i % 2 === 0;
+              g.addColorStop(
+                0,
+                blush
+                  ? "rgba(235, 198, 208, 0.14)"
+                  : "rgba(210, 192, 178, 0.16)"
+              );
+              g.addColorStop(1, "rgba(255, 255, 255, 0)");
+              ctx.fillStyle = g;
+              ctx.fillRect(0, 0, size, size);
+            }
+
+            // Organic delicate marble veins
+            for (let v = 0; v < 9; v++) {
+              let x = rand() * size * 0.35 - 30;
+              let y = rand() * size;
+              ctx.beginPath();
+              ctx.moveTo(x, y);
+              const alpha = 0.09 + rand() * 0.11;
+              ctx.strokeStyle =
+                v % 3 === 0
+                  ? `rgba(196, 150, 162, ${alpha})`
+                  : `rgba(148, 120, 104, ${alpha})`;
+              ctx.lineWidth = 0.8 + rand() * 1.9;
+              ctx.lineCap = "round";
+              for (let step = 0; step < 34; step++) {
+                x += 12 + rand() * 12;
+                y += (rand() - 0.46) * 22;
+                ctx.lineTo(x, y);
+              }
+              ctx.stroke();
+            }
+
+            root.setProperty(
+              "--tex-marble-tray",
+              `url(${c.toDataURL("image/png")})`
+            );
+          }
+        }
+
+        /* ===================================================================
+           3. Hand-Crafted Cozy Pastel SVG Icon Set (12 cohesive pairs)
+           Enhanced with subtle ceramic relief filter & warm glossy highlights
+           =================================================================== */
+        const CARD_DESIGNS = [
+          {
+            id: "strawberry",
+            name: "Strawberry",
+            tint: "#fdeaf0",
+            reflectColor: "243, 172, 192",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <path d="M32 54C20 49 14 38 15 26c1-8 7-12 17-12s16 4 17 12c1 12-5 23-17 28Z" fill="#f3a6b8" stroke="#4a3429" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M22 25c-1 6 1 13 6 18" stroke="#fde8ee" stroke-width="2.6" stroke-linecap="round" opacity="0.88"/>
+              <path d="M32 16c-5 0-9-3-11-6 4 0 8 1 11 4 3-3 7-4 11-4-2 3-6 6-11 6Z" fill="#b7d3b0" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M32 16c-2 4-5 6-8 6 1-4 4-6 8-6Zm0 0c2 4 5 6 8 6-1-4-4-6-8-6Z" fill="#9fc298" stroke="#4a3429" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M32 10v5" stroke="#4a3429" stroke-width="2.4" stroke-linecap="round"/>
+              <ellipse cx="26" cy="30" rx="1.4" ry="2.2" fill="#fff8ef"/>
+              <ellipse cx="38" cy="30" rx="1.4" ry="2.2" fill="#fff8ef"/>
+              <ellipse cx="32" cy="36" rx="1.4" ry="2.2" fill="#fff8ef"/>
+              <ellipse cx="26" cy="42" rx="1.3" ry="2" fill="#fff8ef"/>
+              <ellipse cx="38" cy="42" rx="1.3" ry="2" fill="#fff8ef"/>
+            </svg>`,
+          },
+          {
+            id: "matcha",
+            name: "Matcha",
+            tint: "#eaf2e8",
+            reflectColor: "194, 218, 186",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <path d="M24 14c0-3 3-3 3-6M32 13c0-3 3-3 3-6M40 15c0-3 3-3 3-6" stroke="#b99c8c" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M46 27h4c4.5 0 7.5 3.2 7.5 7.5S54.5 42 50 42h-4.5" stroke="#4a3429" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M14 23h33v17c0 8.5-6.5 14-16.5 14S14 48.5 14 40V23Z" fill="#fffaf4" stroke="#4a3429" stroke-width="2.4" stroke-linejoin="round"/>
+              <ellipse cx="30.5" cy="23" rx="16.5" ry="5" fill="#bfd6b6" stroke="#4a3429" stroke-width="2.4"/>
+              <ellipse cx="30.5" cy="23" rx="9" ry="2.2" fill="#d9ead2"/>
+              <circle cx="24" cy="36" r="2" fill="#4a3429"/>
+              <circle cx="37" cy="36" r="2" fill="#4a3429"/>
+              <path d="M27.5 40c1.8 1.8 4.2 1.8 6 0" stroke="#4a3429" stroke-width="2" stroke-linecap="round"/>
+              <ellipse cx="20" cy="39.5" rx="2.8" ry="1.8" fill="#f4bdc9"/>
+              <ellipse cx="41" cy="39.5" rx="2.8" ry="1.8" fill="#f4bdc9"/>
+            </svg>`,
+          },
+          {
+            id: "croissant",
+            name: "Croissant",
+            tint: "#f8eee0",
+            reflectColor: "235, 198, 148",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <path d="M10 38c0-11 9-19 22-19s22 8 22 19c0 5-3.5 8-8 8-4.5 0-6-5-14-5s-9.5 5-14 5c-4.5 0-8-3-8-8Z" fill="#ebc693" stroke="#4a3429" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M22 21c2 5 2 13 0 21M42 21c-2 5-2 13 0 21" stroke="#4a3429" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M28 19.5c-2 5.5-2 12.5 0 21.5M36 19.5c2 5.5 2 12.5 0 21.5" stroke="#c99352" stroke-width="2" stroke-linecap="round"/>
+              <path d="M16 33c1.5-4.5 5-8 10-9.5" stroke="#fff6e6" stroke-width="2.6" stroke-linecap="round"/>
+              <ellipse cx="32" cy="27" rx="3" ry="1.6" fill="#fff6e6" opacity="0.88"/>
+              <circle cx="15" cy="40" r="1.4" fill="#c99352"/>
+              <circle cx="49" cy="40" r="1.4" fill="#c99352"/>
+            </svg>`,
+          },
+          {
+            id: "sakura",
+            name: "Sakura",
+            tint: "#fcedf2",
+            reflectColor: "247, 200, 214",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <g transform="translate(32 32)">
+                <path d="M0-24c6 0 11 5.5 10 12.5-.8 5.2-5 9.5-10 11.5-5-2-9.2-6.3-10-11.5-1-7 4-12.5 10-12.5Z" fill="#f7c8d6" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M0-24c6 0 11 5.5 10 12.5-.8 5.2-5 9.5-10 11.5-5-2-9.2-6.3-10-11.5-1-7 4-12.5 10-12.5Z" fill="#f9d2de" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round" transform="rotate(72)"/>
+                <path d="M0-24c6 0 11 5.5 10 12.5-.8 5.2-5 9.5-10 11.5-5-2-9.2-6.3-10-11.5-1-7 4-12.5 10-12.5Z" fill="#f7c8d6" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round" transform="rotate(144)"/>
+                <path d="M0-24c6 0 11 5.5 10 12.5-.8 5.2-5 9.5-10 11.5-5-2-9.2-6.3-10-11.5-1-7 4-12.5 10-12.5Z" fill="#f9d2de" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round" transform="rotate(216)"/>
+                <path d="M0-24c6 0 11 5.5 10 12.5-.8 5.2-5 9.5-10 11.5-5-2-9.2-6.3-10-11.5-1-7 4-12.5 10-12.5Z" fill="#f7c8d6" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round" transform="rotate(288)"/>
+                <circle cx="0" cy="0" r="6.8" fill="#ffeec2" stroke="#4a3429" stroke-width="2.1"/>
+                <circle cx="0" cy="-10" r="1.4" fill="#d98299"/>
+                <circle cx="9.5" cy="-3" r="1.4" fill="#d98299"/>
+                <circle cx="6" cy="8" r="1.4" fill="#d98299"/>
+                <circle cx="-6" cy="8" r="1.4" fill="#d98299"/>
+                <circle cx="-9.5" cy="-3" r="1.4" fill="#d98299"/>
+              </g>
+            </svg>`,
+          },
+          {
+            id: "bunny",
+            name: "Bunny",
+            tint: "#f7eff2",
+            reflectColor: "242, 204, 214",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <ellipse cx="22" cy="18" rx="5.8" ry="12" transform="rotate(-10 22 18)" fill="#fffaf5" stroke="#4a3429" stroke-width="2.4"/>
+              <ellipse cx="22.3" cy="19" rx="2.8" ry="7.4" transform="rotate(-10 22.3 19)" fill="#f4bccb"/>
+              <ellipse cx="42" cy="18" rx="5.8" ry="12" transform="rotate(10 42 18)" fill="#fffaf5" stroke="#4a3429" stroke-width="2.4"/>
+              <ellipse cx="41.7" cy="19" rx="2.8" ry="7.4" transform="rotate(10 41.7 19)" fill="#f4bccb"/>
+              <ellipse cx="32" cy="39" rx="18" ry="15" fill="#fffaf5" stroke="#4a3429" stroke-width="2.4"/>
+              <circle cx="25" cy="37" r="2.2" fill="#4a3429"/>
+              <circle cx="39" cy="37" r="2.2" fill="#4a3429"/>
+              <circle cx="24.2" cy="36.2" r="0.8" fill="#ffffff"/>
+              <circle cx="38.2" cy="36.2" r="0.8" fill="#ffffff"/>
+              <ellipse cx="20" cy="42.5" rx="3.4" ry="2.1" fill="#f5bccb"/>
+              <ellipse cx="44" cy="42.5" rx="3.4" ry="2.1" fill="#f5bccb"/>
+              <path d="M30 41h4l-2 2.4-2-2.4Z" fill="#d98299"/>
+              <path d="M29 44.5c1.2 1.4 2.4 1.4 3 0 .6 1.4 1.8 1.4 3 0" stroke="#4a3429" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>`,
+          },
+          {
+            id: "teapot",
+            name: "Teapot",
+            tint: "#f5ebe4",
+            reflectColor: "238, 196, 206",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <path d="M18 33c-5 0-9-2-10-7 4 0 8 1 11 4" fill="#f5c6d2" stroke="#4a3429" stroke-width="2.3" stroke-linejoin="round"/>
+              <path d="M47 28h4.5c3.8 0 6.5 3.2 6.5 7.2S55 43 50.5 43H46" stroke="#4a3429" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M17 34c0-8.5 6.8-13 15.5-13S48 25.5 48 34c0 9.5-6.2 16-15.5 16S17 43.5 17 34Z" fill="#fffaf4" stroke="#4a3429" stroke-width="2.4"/>
+              <path d="M19 36h27c-1 8-6 13-13.5 13S20 44 19 36Z" fill="#f5c6d2" opacity="0.65"/>
+              <path d="M22 22c2-3.5 6-5 10.5-5s8.5 1.5 10.5 5H22Z" fill="#f5c6d2" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round"/>
+              <circle cx="32.5" cy="14.5" r="2.8" fill="#ffe6b3" stroke="#4a3429" stroke-width="2"/>
+              <path d="M32.5 39c-2-1.8-4.5-3.2-4.5-5.3 0-1.4 1.1-2.4 2.4-2.4.9 0 1.7.5 2.1 1.2.4-.7 1.2-1.2 2.1-1.2 1.3 0 2.4 1 2.4 2.4 0 2.1-2.5 3.5-4.5 5.3Z" fill="#d98299"/>
+            </svg>`,
+          },
+          {
+            id: "macaron",
+            name: "Macaron",
+            tint: "#fcebf0",
+            reflectColor: "238, 184, 198",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <ellipse cx="32" cy="43" rx="20" ry="7" fill="#e9b2c1" stroke="#4a3429" stroke-width="2.4"/>
+              <rect x="12" y="34" width="40" height="8.5" rx="4" fill="#fff7ec" stroke="#4a3429" stroke-width="2.4"/>
+              <path d="M14 38.5c3-2 6 2 9 0s6 2 9 0 6 2 9 0 6 2 9 0" stroke="#e9d2b5" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M12 31c0-9 8.8-16 20-16s20 7 20 16c0 3.2-2.2 4.5-5 4.5H17c-2.8 0-5-1.3-5-4.5Z" fill="#f5c7d4" stroke="#4a3429" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M21 24c2.8-3 6.6-4.5 11-4.5" stroke="#fff7f9" stroke-width="2.6" stroke-linecap="round"/>
+              <circle cx="41" cy="24" r="1.6" fill="#fff7f9"/>
+            </svg>`,
+          },
+          {
+            id: "tulip",
+            name: "Tulip",
+            tint: "#edf5ea",
+            reflectColor: "194, 218, 188",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <path d="M32 34v20" stroke="#4a3429" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M32 49c-7 0-12-4-14-10 7 0 12 3 14 10Z" fill="#bcd6b4" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M32 45c7 0 12-4 14-10-7 0-12 3-14 10Z" fill="#a8c99e" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M23 19c0-5 5-9 9-9s9 4 9 9v6H23v-6Z" fill="#e9a2b6" stroke="#4a3429" stroke-width="2.2"/>
+              <path d="M19 16c6 2 13 9 13 18 0 0-13 0-13-13v-5Z" fill="#f6c7d5" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M45 16c-6 2-13 9-13 18 0 0 13 0 13-13v-5Z" fill="#f2b5c7" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M24 22c1 4 3 6.5 5 8" stroke="#fff6f8" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+            </svg>`,
+          },
+          {
+            id: "cake",
+            name: "Shortcake",
+            tint: "#fff1e4",
+            reflectColor: "245, 206, 198",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <ellipse cx="32" cy="50" rx="22" ry="5" fill="#efe2d4" stroke="#4a3429" stroke-width="2.2"/>
+              <path d="M14 29l19-9 17 11v17H14V29Z" fill="#fffaf3" stroke="#4a3429" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M14 39h36v5H14v-5Z" fill="#f5c6d2" stroke="#4a3429" stroke-width="2"/>
+              <path d="M14 29c2.5 3.5 5 3.5 7.5 0 2.5 3.5 5 3.5 7.5 0 2.5 3.5 5 3.5 7.5 0 2.5 3.5 5 3.5 7.5 0 2.2 2.5 4 2.5 6 .5l-17-9.5-19 9Z" fill="#f9d8e1" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round"/>
+              <circle cx="33" cy="16" r="5" fill="#e58fa5" stroke="#4a3429" stroke-width="2.2"/>
+              <circle cx="31.5" cy="14.5" r="1.4" fill="#fff5f7"/>
+              <path d="M33 11c1-3 3-4.5 5.5-4.5" stroke="#4a3429" stroke-width="2" stroke-linecap="round"/>
+            </svg>`,
+          },
+          {
+            id: "ribbon",
+            name: "Ribbon",
+            tint: "#fdeaf1",
+            reflectColor: "242, 188, 204",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <path d="M27 33L16 51l8-2 5 4 3-17M37 33l11 18-8-2-5 4-3-17" fill="#f0b5c6" stroke="#4a3429" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M31 29C22 17 11 16 11 26c0 9 11 9 20 5Z" fill="#f6c7d5" stroke="#4a3429" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M33 29c9-12 20-13 20-3 0 9-11 9-20 5Z" fill="#f6c7d5" stroke="#4a3429" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M18 24c3 1 6 3 9 5M46 24c-3 1-6 3-9 5" stroke="#d98299" stroke-width="2" stroke-linecap="round"/>
+              <rect x="27" y="23" width="10" height="12" rx="4" fill="#e89cb0" stroke="#4a3429" stroke-width="2.4"/>
+              <circle cx="30.5" cy="26.5" r="1.4" fill="#fff4f7"/>
+            </svg>`,
+          },
+          {
+            id: "honey",
+            name: "Honey",
+            tint: "#f9efd8",
+            reflectColor: "240, 202, 128",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <rect x="19" y="13" width="26" height="8" rx="3.5" fill="#f6d9a0" stroke="#4a3429" stroke-width="2.4"/>
+              <path d="M17 24c0-2 2-3 4-3h22c2 0 4 1 4 3 4 4 6 9 6 15 0 9-6 14-21 14S11 48 11 39c0-6 2-11 6-15Z" fill="#f4cb77" stroke="#4a3429" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M19 21h26c1.2 2.8 1.5 5-.5 6.8-2.2 2-4.2-.8-6.2 1.2-2.2 2.2-2 6-5 6s-2.8-3.8-5-6c-2-2-4.8 1.5-7-.5-2-1.8-3.2-4.4-2.3-7.5Z" fill="#ffe6ab" stroke="#4a3429" stroke-width="2" stroke-linejoin="round"/>
+              <rect x="21" y="38" width="22" height="9" rx="3" fill="#fffaf3" stroke="#4a3429" stroke-width="1.8"/>
+              <path d="M27 42.5h10" stroke="#b9823c" stroke-width="2" stroke-linecap="round"/>
+              <ellipse cx="18" cy="39" rx="2.2" ry="5" fill="#fff2ce" opacity="0.7"/>
+            </svg>`,
+          },
+          {
+            id: "moon",
+            name: "Moon",
+            tint: "#f5efe2",
+            reflectColor: "242, 214, 152",
+            svg: `<svg viewBox="0 0 64 64" fill="none" filter="url(#icon-relief)" aria-hidden="true">
+              <path d="M36 12c-12 2-20 12.5-18 24.5S30 55 42 52c4.5-1.1 8.5-3.6 11-7-4.5 1.8-9.8 1.7-14.5-.8-8.2-4.4-11.2-14.6-6.8-22.8 1.9-3.6 4.8-6.4 8.3-8.1-1.3-.9-2.6-1.4-4-1.3Z" fill="#f7dba0" stroke="#4a3429" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M44 16l1.7 3.6 4 .6-2.9 2.8.7 4-3.5-1.9-3.5 1.9.7-4-2.9-2.8 4-.6L44 16Z" fill="#f4b6c6" stroke="#4a3429" stroke-width="2" stroke-linejoin="round"/>
+              <circle cx="49" cy="32" r="2.2" fill="#f4b6c6"/>
+              <circle cx="26" cy="28" r="1.8" fill="#4a3429" opacity="0.85"/>
+              <path d="M25 36c2 1.8 4.2 1.8 6.2 0" stroke="#4a3429" stroke-width="1.8" stroke-linecap="round"/>
+              <ellipse cx="22.5" cy="33" rx="2.5" ry="1.5" fill="#f4b6c6"/>
+            </svg>`,
+          },
+        ];
+
+        const DIFFICULTIES = {
+          easy: { label: "Easy", cols: 4, rows: 3, pairs: 6, parSeconds: 45 },
+          medium: { label: "Medium", cols: 4, rows: 4, pairs: 8, parSeconds: 75 },
+          hard: { label: "Hard", cols: 6, rows: 4, pairs: 12, parSeconds: 120 },
+        };
+
+        const DIFFICULTY_ORDER = ["easy", "medium", "hard"];
+        const STORAGE_BEST_PREFIX = "pastel-match-best-";
+        const STORAGE_MUTE_KEY = "pastel-match-muted";
+
+        /* ===================================================================
+           4. Safe Storage Helpers
+           =================================================================== */
+        function readStorage(key) {
+          try {
+            return window.localStorage.getItem(key);
+          } catch {
+            return null;
+          }
+        }
+
+        function writeStorage(key, value) {
+          try {
+            window.localStorage.setItem(key, value);
+          } catch {
+            /* ignore storage quota / privacy mode errors */
+          }
+        }
+
+        function getBestScore(diffKey) {
+          const raw = readStorage(STORAGE_BEST_PREFIX + diffKey);
+          const num = Number.parseInt(raw || "", 10);
+          return Number.isFinite(num) && num > 0 ? num : null;
+        }
+
+        function saveBestScore(diffKey, score) {
+          const current = getBestScore(diffKey);
+          if (current === null || score > current) {
+            writeStorage(STORAGE_BEST_PREFIX + diffKey, String(score));
+            return true;
+          }
+          return false;
+        }
+
+        /* ===================================================================
+           5. Web Audio API Cozy Synthesizer
+           =================================================================== */
+        class SoundEngine {
+          constructor() {
+            this.ctx = null;
+            this.muted = readStorage(STORAGE_MUTE_KEY) === "1";
+          }
+
+          ensureContext() {
+            if (this.muted) return null;
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            if (!this.ctx) {
+              this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === "suspended") {
+              this.ctx.resume().catch(() => {});
+            }
+            return this.ctx;
+          }
+
+          setMuted(muted) {
+            this.muted = Boolean(muted);
+            writeStorage(STORAGE_MUTE_KEY, this.muted ? "1" : "0");
+          }
+
+          playTone(
+            freq,
+            duration,
+            { type = "sine", gain = 0.09, delay = 0, endFreq = null } = {}
+          ) {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            const now = ctx.currentTime + delay;
+            const osc = ctx.createOscillator();
+            const amp = ctx.createGain();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq !== null) {
+              osc.frequency.exponentialRampToValueAtTime(
+                Math.max(40, endFreq),
+                now + duration
+              );
+            }
+
+            amp.gain.setValueAtTime(0.0001, now);
+            amp.gain.exponentialRampToValueAtTime(gain, now + 0.012);
+            amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+            osc.connect(amp);
+            amp.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.03);
+          }
+
+          flip() {
+            this.playTone(320, 0.075, {
+              type: "sine",
+              gain: 0.085,
+              endFreq: 490,
+            });
+          }
+
+          match(combo = 1) {
+            const baseScale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0];
+            const idx = Math.min(Math.max(0, combo - 1), baseScale.length - 1);
+            const root = baseScale[idx];
+            const fifth = root * 1.25;
+            this.playTone(root, 0.26, { type: "triangle", gain: 0.085 });
+            this.playTone(fifth, 0.34, {
+              type: "sine",
+              gain: 0.09,
+              delay: 0.075,
+            });
+          }
+
+          mismatch() {
+            this.playTone(235, 0.11, {
+              type: "triangle",
+              gain: 0.06,
+              endFreq: 195,
+            });
+            this.playTone(185, 0.14, {
+              type: "triangle",
+              gain: 0.05,
+              delay: 0.08,
+              endFreq: 155,
+            });
+          }
+
+          shuffle() {
+            this.playTone(400, 0.055, {
+              type: "sine",
+              gain: 0.045,
+              endFreq: 310,
+            });
+            this.playTone(500, 0.06, {
+              type: "sine",
+              gain: 0.045,
+              delay: 0.05,
+              endFreq: 420,
+            });
+          }
+
+          win() {
+            const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
+            notes.forEach((freq, i) => {
+              this.playTone(freq, 0.46, {
+                type: i === notes.length - 1 ? "sine" : "triangle",
+                gain: 0.09,
+                delay: i * 0.085,
+              });
+            });
+          }
+        }
+
+        /* ===================================================================
+           6. Volumetric Dust Motes Atmosphere Renderer
+           Drifting sunlit café dust particles with warm bloom & ACES highlights
+           =================================================================== */
+        class AtmosphereCanvas {
+          constructor(canvas) {
+            this.canvas = canvas;
+            this.ctx = canvas.getContext("2d");
+            this.motes = [];
+            this.width = 0;
+            this.height = 0;
+            this.resize();
+            this.initMotes();
+            window.addEventListener("resize", () => this.resize(), {
+              passive: true,
+            });
+            if (!REDUCED_MOTION) {
+              this.loop();
+            } else {
+              this.render(0);
+            }
+          }
+
+          resize() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            this.width = window.innerWidth;
+            this.height = window.innerHeight;
+            this.canvas.width = Math.floor(this.width * dpr);
+            this.canvas.height = Math.floor(this.height * dpr);
+            this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          }
+
+          initMotes() {
+            const rand = mulberry32(909);
+            const count = 34;
+            this.motes = Array.from({ length: count }, () => ({
+              x: rand() * this.width,
+              y: rand() * this.height,
+              r: 1 + rand() * 2.4,
+              vx: 0.1 + rand() * 0.24,
+              vy: -0.05 + rand() * 0.18,
+              phase: rand() * Math.PI * 2,
+              alpha: 0.14 + rand() * 0.28,
+              blush: rand() > 0.62,
+            }));
+          }
+
+          render(t) {
+            const ctx = this.ctx;
+            ctx.clearRect(0, 0, this.width, this.height);
+            for (const m of this.motes) {
+              if (!REDUCED_MOTION) {
+                m.x += m.vx;
+                m.y += m.vy + Math.sin(t * 0.0008 + m.phase) * 0.08;
+                if (m.x > this.width + 16) m.x = -16;
+                if (m.y > this.height + 16) m.y = -16;
+                if (m.y < -16) m.y = this.height + 16;
+              }
+              const shimmer =
+                0.7 + 0.3 * Math.sin(t * 0.0018 + m.phase);
+              const rad = m.r * 3.2;
+              const grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, rad);
+              const rgb = m.blush ? "255, 224, 232" : "255, 248, 232";
+              grad.addColorStop(0, `rgba(${rgb}, ${m.alpha * shimmer})`);
+              grad.addColorStop(0.45, `rgba(${rgb}, ${m.alpha * 0.35 * shimmer})`);
+              grad.addColorStop(1, `rgba(${rgb}, 0)`);
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.arc(m.x, m.y, rad, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          loop() {
+            const step = (t) => {
+              this.render(t);
+              window.requestAnimationFrame(step);
+            };
+            window.requestAnimationFrame(step);
+          }
+        }
+
+        /* ===================================================================
+           7. Animated Light Caustics & Live Planar Card Reflections Engine
+           Simulates shallow sunlit rose-water over polished cream marble
+           =================================================================== */
+        class TraySurfaceRenderer {
+          constructor(canvas, trayEl, getState) {
+            this.canvas = canvas;
+            this.trayEl = trayEl;
+            this.getState = getState;
+            this.ctx = canvas.getContext("2d");
+            // Offscreen buffer for silky low-cost interference caustics
+            this.causticBuf = document.createElement("canvas");
+            this.causticCtx = this.causticBuf.getContext("2d");
+            this.causticScale = 0.22;
+            this.width = 400;
+            this.height = 300;
+            this.resizeObserver = null;
+            this.frameCount = 0;
+
+            this.resize();
+            if ("ResizeObserver" in window) {
+              this.resizeObserver = new ResizeObserver(() => this.resize());
+              this.resizeObserver.observe(this.trayEl);
+            }
+            window.addEventListener("resize", () => this.resize(), {
+              passive: true,
+            });
+
+            if (!REDUCED_MOTION) {
+              this.loop();
+            } else {
+              this.render(1200);
+            }
+          }
+
+          resize() {
+            const rect = this.trayEl.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+            this.width = Math.max(100, Math.floor(rect.width));
+            this.height = Math.max(100, Math.floor(rect.height));
+            this.canvas.width = Math.floor(this.width * dpr);
+            this.canvas.height = Math.floor(this.height * dpr);
+            this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            this.causticBuf.width = Math.max(
+              48,
+              Math.floor(this.width * this.causticScale)
+            );
+            this.causticBuf.height = Math.max(
+              48,
+              Math.floor(this.height * this.causticScale)
+            );
+          }
+
+          drawCaustics(timeSec) {
+            const bw = this.causticBuf.width;
+            const bh = this.causticBuf.height;
+            const img = this.causticCtx.createImageData(bw, bh);
+            const d = img.data;
+
+            for (let y = 0; y < bh; y++) {
+              const ny = (y / bh) * 4.4;
+              for (let x = 0; x < bw; x++) {
+                const nx = (x / bw) * 5.2;
+                // Multi-octave interfering sine-wave water caustic field
+                const p1 = Math.sin(nx * 1.4 + timeSec * 0.65 + Math.cos(ny * 1.15 - timeSec * 0.42));
+                const p2 = Math.cos(ny * 1.75 - timeSec * 0.52 + Math.sin(nx * 1.3 + timeSec * 0.36));
+                const p3 = Math.sin((nx + ny) * 1.1 + timeSec * 0.4);
+                const wave = (p1 + p2 + p3 * 0.55) / 2.55;
+                // Sharp caustic filament ridge
+                const ridge = Math.pow(Math.max(0, 1 - Math.abs(wave) * 1.65), 2.4);
+                // Sunlit diagonal falloff from upper-left window
+                const sunBias = Math.max(0.25, 1.08 - (x / bw) * 0.48 - (y / bh) * 0.35);
+                const intensity = acesToneMap(ridge * sunBias * 1.35);
+                const p = (y * bw + x) * 4;
+                // Warm cream-gold + whisper of sunlit rose water
+                d[p] = 255;
+                d[p + 1] = Math.round(244 + intensity * 11);
+                d[p + 2] = Math.round(234 + intensity * 18);
+                d[p + 3] = Math.round(intensity * 108);
+              }
+            }
+            this.causticCtx.putImageData(img, 0, 0);
+
+            this.ctx.save();
+            this.ctx.globalCompositeOperation = "screen";
+            this.ctx.drawImage(this.causticBuf, 0, 0, this.width, this.height);
+            this.ctx.restore();
+          }
+
+          drawPlanarReflections() {
+            const state = this.getState();
+            if (!state || !state.cardSlots || !state.cardSlots.length) return;
+            const trayRect = this.trayEl.getBoundingClientRect();
+            const ctx = this.ctx;
+
+            ctx.save();
+            for (let i = 0; i < state.cardSlots.length; i++) {
+              const slot = state.cardSlots[i];
+              const card = state.deck[i];
+              if (!slot || !card) continue;
+
+              const r = slot.getBoundingClientRect();
+              const relX = r.left - trayRect.left;
+              const relY = r.bottom - trayRect.top;
+              const w = r.width;
+              const h = r.height;
+
+              // Dynamic planar reflection stretches slightly & softens when lifted/hovering
+              const isHover = slot.classList.contains("is-hovering");
+              const isFlip = slot.classList.contains("is-flipping");
+              const refHeight = Math.min(28, h * (isHover || isFlip ? 0.28 : 0.2));
+              const refOpacity = card.matched
+                ? 0.34
+                : isFlip
+                  ? 0.26
+                  : isHover
+                    ? 0.22
+                    : 0.14;
+              const scaleX = isFlip ? 0.65 : 0.96;
+              const rgb = card.flipped || card.matched
+                ? card.reflectColor || "252, 232, 238"
+                : "226, 176, 190";
+
+              const drawW = w * scaleX;
+              const drawX = relX + (w - drawW) / 2;
+
+              const grad = ctx.createLinearGradient(0, relY - 2, 0, relY + refHeight);
+              grad.addColorStop(0, `rgba(${rgb}, ${refOpacity})`);
+              grad.addColorStop(0.55, `rgba(${rgb}, ${refOpacity * 0.38})`);
+              grad.addColorStop(1, `rgba(${rgb}, 0)`);
+              ctx.fillStyle = grad;
+
+              ctx.beginPath();
+              if (typeof ctx.roundRect === "function") {
+                ctx.roundRect(drawX, relY - 2, drawW, refHeight, 10);
+              } else {
+                ctx.rect(drawX, relY - 2, drawW, refHeight);
+              }
+              ctx.fill();
+
+              // Extra delicate emissive sheen on matched card reflection
+              if (card.matched) {
+                const bloom = ctx.createRadialGradient(
+                  relX + w / 2,
+                  relY + 4,
+                  0,
+                  relX + w / 2,
+                  relY + 4,
+                  w * 0.58
+                );
+                bloom.addColorStop(0, "rgba(246, 206, 152, 0.22)");
+                bloom.addColorStop(1, "rgba(246, 206, 152, 0)");
+                ctx.fillStyle = bloom;
+                ctx.fillRect(relX - 10, relY - 12, w + 20, refHeight + 18);
+              }
+            }
+            ctx.restore();
+          }
+
+          render(tMs) {
+            this.ctx.clearRect(0, 0, this.width, this.height);
+            this.drawCaustics(tMs * 0.001);
+            this.drawPlanarReflections();
+          }
+
+          loop() {
+            const tick = (t) => {
+              this.frameCount += 1;
+              // Update smooth caustics at ~30fps-equivalent while keeping 60fps UI snappy
+              if (this.frameCount % 2 === 0) {
+                this.render(t);
+              }
+              window.requestAnimationFrame(tick);
+            };
+            window.requestAnimationFrame(tick);
+          }
+        }
+
+        /* ===================================================================
+           8. Emissive Bloom Sparkle & Pastel Confetti Particle Engine
+           Uses additive bloom passes + ACES-mapped pastel highlights
+           =================================================================== */
+        class FxCanvas {
+          constructor(canvas) {
+            this.canvas = canvas;
+            this.ctx = canvas.getContext("2d");
+            this.particles = [];
+            this.rafId = null;
+            this.width = window.innerWidth;
+            this.height = window.innerHeight;
+            this.resize();
+            window.addEventListener("resize", () => this.resize(), {
+              passive: true,
+            });
+          }
+
+          resize() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            this.width = window.innerWidth;
+            this.height = window.innerHeight;
+            this.canvas.width = Math.floor(this.width * dpr);
+            this.canvas.height = Math.floor(this.height * dpr);
+            this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          }
+
+          burstAt(x, y, count = 20) {
+            if (REDUCED_MOTION) return;
+            const palette = [
+              [238, 166, 186],
+              [248, 206, 218],
+              [224, 176, 98],
+              [250, 224, 166],
+              [192, 218, 184],
+              [255, 248, 236],
+            ];
+            for (let i = 0; i < count; i++) {
+              const angle =
+                (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.42;
+              const speed = 1.9 + Math.random() * 4.5;
+              const isSparkle = i % 2 === 0;
+              this.particles.push({
+                x,
+                y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 1.5,
+                gravity: isSparkle ? 0.055 : 0.13,
+                drag: 0.96,
+                size: isSparkle ? 4.5 + Math.random() * 4.5 : 4 + Math.random() * 5,
+                rotation: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 0.22,
+                life: 1,
+                decay: 0.014 + Math.random() * 0.014,
+                rgb: palette[Math.floor(Math.random() * palette.length)],
+                shape: isSparkle ? "sparkle" : "petal",
+              });
+            }
+            this.ensureLoop();
+          }
+
+          celebrateWin() {
+            if (REDUCED_MOTION) return;
+            const palette = [
+              [243, 198, 211],
+              [217, 130, 153],
+              [234, 196, 132],
+              [255, 248, 240],
+              [216, 196, 176],
+              [196, 218, 191],
+            ];
+            const total = 120;
+            for (let i = 0; i < total; i++) {
+              const fromLeft = i % 2 === 0;
+              const originX = fromLeft
+                ? this.width * (0.08 + Math.random() * 0.36)
+                : this.width * (0.56 + Math.random() * 0.36);
+              this.particles.push({
+                x: originX,
+                y: -20 - Math.random() * 140,
+                vx: (Math.random() - 0.5) * 4.2,
+                vy: 2.2 + Math.random() * 3.8,
+                gravity: 0.055,
+                drag: 0.992,
+                size: 6 + Math.random() * 6,
+                rotation: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 0.16,
+                life: 1,
+                decay: 0.0044 + Math.random() * 0.0045,
+                rgb: palette[Math.floor(Math.random() * palette.length)],
+                shape: i % 3 === 0 ? "sparkle" : "ribbon",
+              });
+            }
+            this.ensureLoop();
+          }
+
+          clear() {
+            this.particles = [];
+            this.ctx.clearRect(0, 0, this.width, this.height);
+          }
+
+          ensureLoop() {
+            if (this.rafId !== null) return;
+            const tick = () => {
+              const ctx = this.ctx;
+              ctx.clearRect(0, 0, this.width, this.height);
+              const next = [];
+              for (const p of this.particles) {
+                p.vx *= p.drag;
+                p.vy = p.vy * p.drag + p.gravity;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rotation += p.spin;
+                p.life -= p.decay;
+
+                if (p.life <= 0 || p.y > this.height + 40) continue;
+
+                const alpha = Math.max(0, Math.min(1, p.life));
+                const [r, g, b] = p.rgb;
+
+                // Soft emissive bloom halo behind sparkles
+                if (p.shape === "sparkle") {
+                  ctx.save();
+                  ctx.globalCompositeOperation = "screen";
+                  const glowR = p.size * 2.8;
+                  const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glowR);
+                  glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${alpha * 0.55})`);
+                  glow.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, ${alpha * 0.18})`);
+                  glow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+                  ctx.fillStyle = glow;
+                  ctx.beginPath();
+                  ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.restore();
+                }
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rotation);
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = acesRgb(r, g, b, p.shape === "sparkle" ? 1.15 : 1.0);
+
+                if (p.shape === "sparkle") {
+                  const s = p.size;
+                  ctx.beginPath();
+                  for (let k = 0; k < 4; k++) {
+                    const a = (k * Math.PI) / 2;
+                    ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+                    ctx.lineTo(
+                      Math.cos(a + Math.PI / 4) * (s * 0.34),
+                      Math.sin(a + Math.PI / 4) * (s * 0.34)
+                    );
+                  }
+                  ctx.closePath();
+                  ctx.fill();
+                } else if (p.shape === "petal") {
+                  ctx.beginPath();
+                  ctx.ellipse(
+                    0,
+                    0,
+                    p.size * 0.72,
+                    p.size * 0.42,
+                    0,
+                    0,
+                    Math.PI * 2
+                  );
+                  ctx.fill();
+                } else {
+                  ctx.fillRect(
+                    -p.size * 0.65,
+                    -p.size * 0.28,
+                    p.size * 1.3,
+                    p.size * 0.56
+                  );
+                }
+
+                ctx.restore();
+                next.push(p);
+              }
+              this.particles = next;
+
+              if (this.particles.length > 0) {
+                this.rafId = window.requestAnimationFrame(tick);
+              } else {
+                this.rafId = null;
+                ctx.clearRect(0, 0, this.width, this.height);
+              }
+            };
+            this.rafId = window.requestAnimationFrame(tick);
+          }
+        }
+
+        /* ===================================================================
+           9. Utility Helpers
+           =================================================================== */
+        function shuffle(array) {
+          const copy = array.slice();
+          for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+          }
+          return copy;
+        }
+
+        function formatTime(totalSeconds) {
+          const mins = Math.floor(totalSeconds / 60);
+          const secs = totalSeconds % 60;
+          return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        }
+
+        function formatNumber(n) {
+          return n.toLocaleString("en-US");
+        }
+
+        function spawnToast(text, x, y, isCombo = false) {
+          const toast = document.createElement("div");
+          toast.className = "float-toast" + (isCombo ? " is-combo" : "");
+          toast.textContent = text;
+          toast.style.left = `${Math.max(58, Math.min(window.innerWidth - 58, x))}px`;
+          toast.style.top = `${Math.max(46, y)}px`;
+          document.body.appendChild(toast);
+          window.setTimeout(() => toast.remove(), 1020);
+        }
+
+        /* ===================================================================
+           10. DOM References & Game State
+           =================================================================== */
+        const gridEl = document.getElementById("card-grid");
+        const traySurfaceEl = document.getElementById("tray-surface");
+        const diffButtons = Array.from(document.querySelectorAll(".diff-btn"));
+        const muteBtn = document.getElementById("mute-btn");
+        const iconSoundOn = document.getElementById("icon-sound-on");
+        const iconSoundOff = document.getElementById("icon-sound-off");
+        const restartBtn = document.getElementById("restart-btn");
+        const announcer = document.getElementById("sr-announcer");
+
+        const hudScore = document.getElementById("hud-score");
+        const hudCombo = document.getElementById("hud-combo");
+        const hudMoves = document.getElementById("hud-moves");
+        const hudPairs = document.getElementById("hud-pairs");
+        const hudTotalPairs = document.getElementById("hud-total-pairs");
+        const hudTimer = document.getElementById("hud-timer");
+        const hudBest = document.getElementById("hud-best");
+
+        const winModal = document.getElementById("win-modal");
+        const winTitle = document.getElementById("win-title");
+        const winSubtitle = document.getElementById("win-subtitle");
+        const modalScore = document.getElementById("modal-score");
+        const modalBest = document.getElementById("modal-best");
+        const modalMoves = document.getElementById("modal-moves");
+        const modalTime = document.getElementById("modal-time");
+        const modalBreakdown = document.getElementById("modal-breakdown");
+        const playAgainBtn = document.getElementById("play-again-btn");
+        const nextLevelBtn = document.getElementById("next-level-btn");
+
+        /* Synthesize all procedural PBR textures before first paint */
+        generateProceduralTextures();
+
+        const sound = new SoundEngine();
+        const fx = new FxCanvas(document.getElementById("fx-canvas"));
+        new AtmosphereCanvas(document.getElementById("atmosphere-canvas"));
+
+        const state = {
+          difficulty: "easy",
+          deck: [],
+          cardSlots: [],
+          cardButtons: [],
+          flippedIndices: [],
+          matchedPairs: 0,
+          moves: 0,
+          score: 0,
+          matchScore: 0,
+          combo: 0,
+          bestCombo: 0,
+          elapsedSeconds: 0,
+          timerId: null,
+          pendingTimeouts: [],
+          started: false,
+          won: false,
+          locked: false,
+          focusIndex: 0,
+        };
+
+        const trayRenderer = new TraySurfaceRenderer(
+          document.getElementById("caustics-canvas"),
+          traySurfaceEl,
+          () => state
+        );
+
+        /* ===================================================================
+           11. Dynamic Per-Card 3D Lift, Tilt, Shadow, SSS & Fresnel Helper
+           =================================================================== */
+        function setCardRestLight(slot, btn, { lifted = false, focused = false } = {}) {
+          if (lifted || focused) {
+            slot.style.setProperty("--sh-x", "9");
+            slot.style.setProperty("--sh-y", "15");
+            slot.style.setProperty("--sh-sx", "1.03");
+            slot.style.setProperty("--sh-sy", "1.02");
+            slot.style.setProperty("--sh-op", "0.62");
+            btn.style.setProperty("--lift-y", "-6");
+            btn.style.setProperty("--fresnel", "0.95");
+            btn.style.setProperty("--sss", "0.78");
+          } else {
+            slot.style.setProperty("--sh-x", "4");
+            slot.style.setProperty("--sh-y", "7");
+            slot.style.setProperty("--sh-sx", "0.98");
+            slot.style.setProperty("--sh-sy", "0.98");
+            slot.style.setProperty("--sh-op", "0.86");
+            btn.style.setProperty("--lift-y", "0");
+            btn.style.setProperty("--tilt-rx", "0");
+            btn.style.setProperty("--tilt-ry", "0");
+            btn.style.setProperty("--glare-x", "22");
+            btn.style.setProperty("--glare-y", "18");
+            btn.style.setProperty("--fresnel", "0.35");
+            btn.style.setProperty("--sss", "0.25");
+          }
+        }
+
+        function triggerFlipShadowArc(slot, btn) {
+          slot.classList.add("is-flipping");
+          // Peak mid-flip shadow elongation & soft Fresnel flash
+          slot.style.setProperty("--sh-x", "14");
+          slot.style.setProperty("--sh-y", "20");
+          slot.style.setProperty("--sh-sx", "0.36");
+          slot.style.setProperty("--sh-sy", "1.05");
+          slot.style.setProperty("--sh-op", "0.42");
+          btn.style.setProperty("--lift-y", "-11");
+          btn.style.setProperty("--fresnel", "1");
+          btn.style.setProperty("--sss", "1");
+
+          schedule(() => {
+            slot.classList.remove("is-flipping");
+            const active =
+              slot.classList.contains("is-hovering") ||
+              document.activeElement === btn;
+            setCardRestLight(slot, btn, { lifted: active });
+          }, 300);
+        }
+
+        function attachCardLightingHandlers(slot, btn, index) {
+          btn.addEventListener("pointermove", (e) => {
+            if (e.pointerType !== "mouse" || REDUCED_MOTION) return;
+            const rect = slot.getBoundingClientRect();
+            const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+            const rx = (0.5 - py) * 12;
+            const ry = (px - 0.5) * 14;
+
+            slot.classList.add("is-hovering");
+            btn.style.setProperty("--tilt-rx", rx.toFixed(2));
+            btn.style.setProperty("--tilt-ry", ry.toFixed(2));
+            btn.style.setProperty("--glare-x", (px * 100).toFixed(1));
+            btn.style.setProperty("--glare-y", (py * 100).toFixed(1));
+            btn.style.setProperty("--lift-y", "-6");
+            btn.style.setProperty("--fresnel", "0.96");
+            btn.style.setProperty("--sss", "0.82");
+
+            // Ground shadow shifts dynamically opposite the tilt & sunlight
+            slot.style.setProperty("--sh-x", (8 + ry * 0.45).toFixed(1));
+            slot.style.setProperty("--sh-y", (14 - rx * 0.45).toFixed(1));
+            slot.style.setProperty("--sh-sx", "1.02");
+            slot.style.setProperty("--sh-sy", "1.01");
+            slot.style.setProperty("--sh-op", "0.62");
+          });
+
+          btn.addEventListener("pointerleave", () => {
+            slot.classList.remove("is-hovering");
+            const focused = document.activeElement === btn;
+            setCardRestLight(slot, btn, { focused });
+          });
+
+          btn.addEventListener("focus", () => {
+            state.focusIndex = index;
+            syncRovingTabindex();
+            setCardRestLight(slot, btn, { focused: true });
+          });
+
+          btn.addEventListener("blur", () => {
+            if (!slot.classList.contains("is-hovering")) {
+              setCardRestLight(slot, btn, { focused: false });
+            }
+          });
+        }
+
+        /* ===================================================================
+           12. Timer & Cleanup Management
+           =================================================================== */
+        function schedule(fn, ms) {
+          const id = window.setTimeout(() => {
+            state.pendingTimeouts = state.pendingTimeouts.filter((t) => t !== id);
+            fn();
+          }, ms);
+          state.pendingTimeouts.push(id);
+          return id;
+        }
+
+        function clearScheduledTimers() {
+          for (const id of state.pendingTimeouts) {
+            window.clearTimeout(id);
+          }
+          state.pendingTimeouts = [];
+          if (state.timerId !== null) {
+            window.clearInterval(state.timerId);
+            state.timerId = null;
+          }
+        }
+
+        function startTimerIfNeeded() {
+          if (state.started || state.won) return;
+          state.started = true;
+          state.timerId = window.setInterval(() => {
+            state.elapsedSeconds += 1;
+            hudTimer.textContent = formatTime(state.elapsedSeconds);
+          }, 1000);
+        }
+
+        function announce(message) {
+          announcer.textContent = "";
+          window.requestAnimationFrame(() => {
+            announcer.textContent = message;
+          });
+        }
+
+        function pulseHud(el) {
+          el.classList.remove("pulse");
+          void el.offsetWidth;
+          el.classList.add("pulse");
+        }
+
+        function updateMuteUI() {
+          muteBtn.setAttribute("aria-pressed", String(sound.muted));
+          muteBtn.setAttribute(
+            "aria-label",
+            sound.muted ? "Unmute sound effects" : "Mute sound effects"
+          );
+          iconSoundOn.style.display = sound.muted ? "none" : "block";
+          iconSoundOff.style.display = sound.muted ? "block" : "none";
+        }
+
+        function updateHud() {
+          const cfg = DIFFICULTIES[state.difficulty];
+          hudScore.textContent = formatNumber(state.score);
+          hudMoves.textContent = String(state.moves);
+          hudPairs.textContent = String(state.matchedPairs);
+          hudTotalPairs.textContent = `/ ${cfg.pairs}`;
+          hudTimer.textContent = formatTime(state.elapsedSeconds);
+
+          const best = getBestScore(state.difficulty);
+          hudBest.textContent = best !== null ? formatNumber(best) : "—";
+
+          if (state.combo >= 2 && !state.won) {
+            hudCombo.textContent = `${state.combo}× combo`;
+            hudCombo.classList.add("active");
+          } else {
+            hudCombo.classList.remove("active");
+          }
+        }
+
+        function updateCardAria(index) {
+          const card = state.deck[index];
+          const btn = state.cardButtons[index];
+          if (!card || !btn) return;
+          const pos = `Card ${index + 1} of ${state.deck.length}`;
+          if (card.matched) {
+            btn.setAttribute("aria-label", `${pos}, ${card.name}, matched`);
+            btn.setAttribute("aria-disabled", "true");
+          } else if (card.flipped) {
+            btn.setAttribute("aria-label", `${pos}, ${card.name}`);
+            btn.setAttribute("aria-disabled", "false");
+          } else {
+            btn.setAttribute("aria-label", `${pos}, face down`);
+            btn.setAttribute("aria-disabled", "false");
+          }
+        }
+
+        /* ===================================================================
+           13. Build & Deal Board
+           =================================================================== */
+        function createBackEmblemSvg() {
+          return `<svg class="card-back-emblem" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <g transform="translate(20 20)">
+              <circle cx="0" cy="-7" r="4.8" fill="#eab0c0" />
+              <circle cx="7" cy="0" r="4.8" fill="#f3cad6" />
+              <circle cx="0" cy="7" r="4.8" fill="#eab0c0" />
+              <circle cx="-7" cy="0" r="4.8" fill="#f3cad6" />
+              <circle cx="0" cy="0" r="3.3" fill="#fff8ef" stroke="#bd7d8f" stroke-width="1.4" />
+            </g>
+          </svg>`;
+        }
+
+        function setDifficulty(diffKey, { playAudio = true } = {}) {
+          if (!DIFFICULTIES[diffKey]) return;
+          state.difficulty = diffKey;
+          diffButtons.forEach((btn) => {
+            btn.setAttribute(
+              "aria-pressed",
+              String(btn.dataset.difficulty === diffKey)
+            );
+          });
+          initGame({ playAudio });
+        }
+
+        function initGame({ playAudio = false } = {}) {
+          clearScheduledTimers();
+          closeWinModal();
+          fx.clear();
+
+          const cfg = DIFFICULTIES[state.difficulty];
+          const chosen = shuffle(CARD_DESIGNS).slice(0, cfg.pairs);
+          const pairList = [];
+          chosen.forEach((design) => {
+            pairList.push({ ...design, flipped: false, matched: false });
+            pairList.push({ ...design, flipped: false, matched: false });
+          });
+
+          state.deck = shuffle(pairList);
+          state.cardSlots = [];
+          state.cardButtons = [];
+          state.flippedIndices = [];
+          state.matchedPairs = 0;
+          state.moves = 0;
+          state.score = 0;
+          state.matchScore = 0;
+          state.combo = 0;
+          state.bestCombo = 0;
+          state.elapsedSeconds = 0;
+          state.started = false;
+          state.won = false;
+          state.locked = false;
+          state.focusIndex = 0;
+
+          gridEl.setAttribute("data-difficulty", state.difficulty);
+          gridEl.innerHTML = "";
+
+          const backSvg = createBackEmblemSvg();
+          const frag = document.createDocumentFragment();
+
+          state.deck.forEach((card, index) => {
+            const slot = document.createElement("div");
+            slot.className = "card-slot";
+            slot.style.animationDelay = `${Math.min(index * 24, 340)}ms`;
+
+            const shadow = document.createElement("div");
+            shadow.className = "card-shadow";
+            shadow.setAttribute("aria-hidden", "true");
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "memory-card";
+            btn.dataset.index = String(index);
+            btn.tabIndex = index === 0 ? 0 : -1;
+            btn.style.setProperty("--card-tint", card.tint);
+
+            btn.innerHTML = `
+              <div class="card-inner">
+                <div class="card-edge" aria-hidden="true"></div>
+                <div class="card-face card-back">
+                  <div class="card-back-normal" aria-hidden="true"></div>
+                  <div class="card-back-frame">${backSvg}</div>
+                  <div class="card-sss" aria-hidden="true"></div>
+                  <div class="card-fresnel" aria-hidden="true"></div>
+                </div>
+                <div class="card-face card-front">
+                  <div class="card-art">${card.svg}</div>
+                  <span class="card-caption">${card.name}</span>
+                  <div class="card-roughness" aria-hidden="true"></div>
+                  <div class="card-gloss" aria-hidden="true"></div>
+                  <div class="card-sss" aria-hidden="true"></div>
+                  <div class="card-fresnel" aria-hidden="true"></div>
+                </div>
+              </div>
+            `;
+
+            btn.addEventListener("click", () => handleCardFlip(index));
+            setCardRestLight(slot, btn, { focused: false });
+            attachCardLightingHandlers(slot, btn, index);
+
+            slot.appendChild(shadow);
+            slot.appendChild(btn);
+
+            state.cardSlots.push(slot);
+            state.cardButtons.push(btn);
+            frag.appendChild(slot);
+            updateCardAria(index);
+          });
+
+          gridEl.appendChild(frag);
+          updateHud();
+          window.requestAnimationFrame(() => trayRenderer.resize());
+
+          if (playAudio) {
+            sound.shuffle();
+          }
+
+          announce(`New ${cfg.label} game ready with ${cfg.pairs} pairs.`);
+        }
+
+        function syncRovingTabindex() {
+          state.cardButtons.forEach((btn, idx) => {
+            btn.tabIndex = idx === state.focusIndex ? 0 : -1;
+          });
+        }
+
+        function getVisualColumnCount() {
+          const style = window.getComputedStyle(gridEl);
+          const cols = style.gridTemplateColumns.split(" ").filter(Boolean).length;
+          return cols > 0 ? cols : DIFFICULTIES[state.difficulty].cols;
+        }
+
+        /* ===================================================================
+           14. Core Flip, Match, Combo & Win Logic
+           =================================================================== */
+        function handleCardFlip(index) {
+          if (state.locked || state.won) return;
+          const card = state.deck[index];
+          const btn = state.cardButtons[index];
+          const slot = state.cardSlots[index];
+          if (!card || !btn || !slot || card.flipped || card.matched) return;
+
+          startTimerIfNeeded();
+
+          card.flipped = true;
+          btn.classList.add("is-flipped");
+          triggerFlipShadowArc(slot, btn);
+          state.flippedIndices.push(index);
+          updateCardAria(index);
+          sound.flip();
+
+          if (state.flippedIndices.length < 2) {
+            announce(`Flipped ${card.name}.`);
+            return;
+          }
+
+          state.moves += 1;
+          hudMoves.textContent = String(state.moves);
+          pulseHud(hudMoves);
+
+          const [firstIdx, secondIdx] = state.flippedIndices;
+          const firstCard = state.deck[firstIdx];
+          const secondCard = state.deck[secondIdx];
+          const firstBtn = state.cardButtons[firstIdx];
+          const secondBtn = state.cardButtons[secondIdx];
+          const firstSlot = state.cardSlots[firstIdx];
+          const secondSlot = state.cardSlots[secondIdx];
+
+          state.locked = true;
+
+          if (firstCard.id === secondCard.id) {
+            firstCard.matched = true;
+            secondCard.matched = true;
+            state.matchedPairs += 1;
+            state.combo += 1;
+            state.bestCombo = Math.max(state.bestCombo, state.combo);
+
+            const bonus = (state.combo - 1) * 50;
+            const gained = 100 + bonus;
+            state.matchScore += gained;
+            state.score += gained;
+
+            updateCardAria(firstIdx);
+            updateCardAria(secondIdx);
+
+            schedule(() => {
+              firstBtn.classList.add("is-matched", "is-just-matched");
+              secondBtn.classList.add("is-matched", "is-just-matched");
+              firstSlot.classList.add("is-matched");
+              secondSlot.classList.add("is-matched");
+              sound.match(state.combo);
+
+              const r1 = firstSlot.getBoundingClientRect();
+              const r2 = secondSlot.getBoundingClientRect();
+              fx.burstAt(r1.left + r1.width / 2, r1.top + r1.height / 2, 18);
+              fx.burstAt(r2.left + r2.width / 2, r2.top + r2.height / 2, 18);
+
+              const midX =
+                (r1.left + r1.width / 2 + r2.left + r2.width / 2) / 2;
+              const midY = (r1.top + r2.top) / 2 + 24;
+              const label =
+                state.combo >= 2
+                  ? `+${gained} · ${state.combo}× combo`
+                  : `+${gained}`;
+              spawnToast(label, midX, midY, state.combo >= 2);
+
+              updateHud();
+              pulseHud(hudScore);
+              pulseHud(hudPairs);
+
+              state.flippedIndices = [];
+              state.locked = false;
+
+              const totalPairs = DIFFICULTIES[state.difficulty].pairs;
+              if (state.matchedPairs >= totalPairs) {
+                schedule(() => handleWin(), 380);
+              } else {
+                announce(
+                  `Matched ${firstCard.name}! Score ${state.score}.` +
+                    (state.combo >= 2 ? ` ${state.combo} times combo.` : "")
+                );
+              }
+            }, 260);
+          } else {
+            state.combo = 0;
+            updateHud();
+            announce(`${firstCard.name} and ${secondCard.name} do not match.`);
+
+            schedule(() => {
+              firstBtn.classList.add("is-mismatch");
+              secondBtn.classList.add("is-mismatch");
+              sound.mismatch();
+            }, 310);
+
+            schedule(() => {
+              firstCard.flipped = false;
+              secondCard.flipped = false;
+              triggerFlipShadowArc(firstSlot, firstBtn);
+              triggerFlipShadowArc(secondSlot, secondBtn);
+              firstBtn.classList.remove("is-flipped", "is-mismatch");
+              secondBtn.classList.remove("is-flipped", "is-mismatch");
+              updateCardAria(firstIdx);
+              updateCardAria(secondIdx);
+              state.flippedIndices = [];
+              state.locked = false;
+            }, 820);
+          }
+        }
+
+        function handleWin() {
+          state.won = true;
+          clearScheduledTimers();
+
+          const cfg = DIFFICULTIES[state.difficulty];
+          const moveBonus = Math.max(0, (cfg.pairs * 2 - state.moves) * 25);
+          const timeBonus = Math.max(
+            0,
+            (cfg.parSeconds - state.elapsedSeconds) * 4
+          );
+          const finalScore = state.matchScore + moveBonus + timeBonus;
+          state.score = finalScore;
+
+          const isNewBest = saveBestScore(state.difficulty, finalScore);
+          const best = getBestScore(state.difficulty) ?? finalScore;
+
+          updateHud();
+          sound.win();
+          fx.celebrateWin();
+
+          winTitle.textContent = isNewBest
+            ? "New Best Score!"
+            : "All Pairs Matched!";
+          winSubtitle.innerHTML = isNewBest
+            ? `You cleared ${cfg.label} with a <span class="best-note">new personal record</span>.`
+            : `Lovely memory — you cleared ${cfg.label} in ${formatTime(
+                state.elapsedSeconds
+              )}.`;
+
+          modalScore.textContent = formatNumber(finalScore);
+          modalBest.textContent = formatNumber(best);
+          modalMoves.textContent = String(state.moves);
+          modalTime.textContent = formatTime(state.elapsedSeconds);
+
+          const parts = [`Matches ${formatNumber(state.matchScore)}`];
+          if (moveBonus > 0) parts.push(`Efficiency +${formatNumber(moveBonus)}`);
+          if (timeBonus > 0) parts.push(`Speed +${formatNumber(timeBonus)}`);
+          if (state.bestCombo >= 2)
+            parts.push(`Best combo ${state.bestCombo}×`);
+          modalBreakdown.textContent = parts.join("  ·  ");
+
+          const currentIdx = DIFFICULTY_ORDER.indexOf(state.difficulty);
+          const nextKey =
+            DIFFICULTY_ORDER[(currentIdx + 1) % DIFFICULTY_ORDER.length];
+          nextLevelBtn.textContent = `Play ${DIFFICULTIES[nextKey].label}`;
+          nextLevelBtn.dataset.next = nextKey;
+
+          openWinModal();
+          announce(
+            `You won ${cfg.label}! Final score ${finalScore} in ${state.moves} moves and ${formatTime(
+              state.elapsedSeconds
+            )}.`
+          );
+        }
+
+        function openWinModal() {
+          winModal.hidden = false;
+          window.requestAnimationFrame(() => {
+            winModal.classList.add("is-open");
+            playAgainBtn.focus();
+          });
+        }
+
+        function closeWinModal() {
+          winModal.classList.remove("is-open");
+          winModal.hidden = true;
+        }
+
+        /* ===================================================================
+           15. Event Wiring & Full Keyboard Navigation
+           =================================================================== */
+        diffButtons.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const diff = btn.dataset.difficulty;
+            if (diff) setDifficulty(diff, { playAudio: true });
+          });
+        });
+
+        muteBtn.addEventListener("click", () => {
+          sound.setMuted(!sound.muted);
+          updateMuteUI();
+          if (!sound.muted) sound.flip();
+          announce(sound.muted ? "Sound muted." : "Sound enabled.");
+        });
+
+        restartBtn.addEventListener("click", () => {
+          initGame({ playAudio: true });
+        });
+
+        playAgainBtn.addEventListener("click", () => {
+          initGame({ playAudio: true });
+          if (state.cardButtons[0]) state.cardButtons[0].focus();
+        });
+
+        nextLevelBtn.addEventListener("click", () => {
+          const nextKey = nextLevelBtn.dataset.next || "medium";
+          setDifficulty(nextKey, { playAudio: true });
+          if (state.cardButtons[0]) state.cardButtons[0].focus();
+        });
+
+        winModal.addEventListener("click", (event) => {
+          if (event.target === winModal) closeWinModal();
+        });
+
+        document.addEventListener("keydown", (event) => {
+          const key = event.key;
+          const modalOpen = !winModal.hidden;
+
+          if (key === "Escape" && modalOpen) {
+            event.preventDefault();
+            closeWinModal();
+            if (state.cardButtons[state.focusIndex]) {
+              state.cardButtons[state.focusIndex].focus();
+            }
+            return;
+          }
+
+          if (
+            (key === "r" || key === "R") &&
+            !event.metaKey &&
+            !event.ctrlKey &&
+            !event.altKey
+          ) {
+            event.preventDefault();
+            initGame({ playAudio: true });
+            if (state.cardButtons[0]) state.cardButtons[0].focus();
+            return;
+          }
+
+          if (
+            (key === "m" || key === "M") &&
+            !event.metaKey &&
+            !event.ctrlKey &&
+            !event.altKey
+          ) {
+            event.preventDefault();
+            sound.setMuted(!sound.muted);
+            updateMuteUI();
+            if (!sound.muted) sound.flip();
+            return;
+          }
+
+          if (modalOpen) return;
+
+          const total = state.cardButtons.length;
+          if (!total) return;
+
+          if (
+            key === "ArrowRight" ||
+            key === "ArrowLeft" ||
+            key === "ArrowDown" ||
+            key === "ArrowUp"
+          ) {
+            event.preventDefault();
+            const cols = getVisualColumnCount();
+            const activeInGrid =
+              document.activeElement &&
+              gridEl.contains(document.activeElement);
+
+            if (!activeInGrid) {
+              state.cardButtons[state.focusIndex].focus();
+              return;
+            }
+
+            let next = state.focusIndex;
+            if (key === "ArrowRight") {
+              next = (state.focusIndex + 1) % total;
+            } else if (key === "ArrowLeft") {
+              next = (state.focusIndex - 1 + total) % total;
+            } else if (key === "ArrowDown") {
+              next = state.focusIndex + cols;
+              if (next >= total) next = state.focusIndex % cols;
+            } else if (key === "ArrowUp") {
+              next = state.focusIndex - cols;
+              if (next < 0) {
+                const col = state.focusIndex % cols;
+                const lastRowStart = Math.floor((total - 1) / cols) * cols;
+                next =
+                  lastRowStart + col < total
+                    ? lastRowStart + col
+                    : lastRowStart - cols + col;
+              }
+            }
+
+            next = Math.max(0, Math.min(total - 1, next));
+            state.focusIndex = next;
+            syncRovingTabindex();
+            state.cardButtons[next].focus();
+          }
+        });
+
+        /* Boot game */
+        updateMuteUI();
+        initGame({ playAudio: false });
+      })();
+    </script>
+  </body>
+</html>

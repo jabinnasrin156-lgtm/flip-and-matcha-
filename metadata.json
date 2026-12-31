@@ -1,0 +1,6 @@
+{
+  "name": "Pastel Match",
+  "description": "A cozy, pastel-themed memory-matching card game with smooth 3D flips, custom SVG icons, combo scoring, Web Audio sound effects, and full keyboard navigation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
